@@ -1,3 +1,5 @@
+using Backend.Domain.Enums;
+
 namespace Backend.Domain.Entities;
 
 internal class User
@@ -12,7 +14,7 @@ internal class User
 
     private const int _maxLength = 150;
 
-    public User(string email, string pwdHash)
+    internal User(string email, string pwdHash)
     {
         CheckNullOrEmpty(email, nameof(Email));
         CheckNullOrEmpty(pwdHash, nameof(PasswordHash));
@@ -50,13 +52,13 @@ internal class User
         Status = newStatus;
     }
 
-    private void CheckLength(string field, string fieldName)
+    private static void CheckLength(string field, string fieldName)
     {
         if (field.Length > _maxLength)
             throw new ArgumentException($"{fieldName} cannot be longer than 150 characters");
     }
 
-    private void CheckNullOrEmpty(string field, string fieldName)
+    private static void CheckNullOrEmpty(string field, string fieldName)
     {
         if (string.IsNullOrWhiteSpace((field)))
             throw new ArgumentException($"{fieldName} cannot be null or empty");
