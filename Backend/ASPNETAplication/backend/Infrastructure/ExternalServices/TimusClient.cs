@@ -12,9 +12,9 @@ namespace Backend.Infrastructure.ExternalServices;
 internal class TimusClient : IPlatformClient
 {
     private static readonly HttpClient HttpClient;
+    private static readonly HtmlParser Parser;
     private const string DateFormat = "HH:mm:ss d MMM yyyy";
     private const string Url = "https://acm.timus.ru/";
-    private static readonly HtmlParser Parser;
 
     static TimusClient()
     {
@@ -46,7 +46,7 @@ internal class TimusClient : IPlatformClient
         return Array.Empty<SubmissionDto>();
     }
 
-    private async Task<List<SubmissionDto>> GetSubmissions(string accountUrl, int lastCheckedSubmissionId, CancellationToken ct)
+    private static async Task<List<SubmissionDto>> GetSubmissions(string accountUrl, int lastCheckedSubmissionId, CancellationToken ct)
     {
         var result = new List<SubmissionDto>();
         var active = true;
