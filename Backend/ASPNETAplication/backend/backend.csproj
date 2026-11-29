@@ -4,10 +4,12 @@
         <TargetFramework>net8.0</TargetFramework>
         <Nullable>enable</Nullable>
         <ImplicitUsings>enable</ImplicitUsings>
-        <RootNamespace>WebApplication1</RootNamespace>
+        <RootNamespace>Backend</RootNamespace>
+    	<AssemblyName>Backend</AssemblyName>
     </PropertyGroup>
 
     <ItemGroup>
+        <PackageReference Include="AngleSharp" Version="1.11.0" />
         <PackageReference Include="MediatR" Version="15.0.0" />
         <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="8.0.34" />
         <PackageReference Include="Microsoft.AspNetCore.OpenApi" Version="8.0.34"/>
