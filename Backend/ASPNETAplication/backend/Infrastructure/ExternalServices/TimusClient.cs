@@ -11,13 +11,15 @@ namespace Backend.Infrastructure.ExternalServices;
 internal class TimusClient : IPlatformClient
 {
     private readonly HttpClient _httpClient;
+    private readonly ILogger<TimusClient> _logger;
     private static readonly HtmlParser Parser = new();
     private const string DateFormat = "HH:mm:ss d MMM yyyy";
     private const string Url = "https://acm.timus.ru/";
 
-    internal TimusClient(HttpClient httpClient)
+    internal TimusClient(HttpClient httpClient, ILogger<TimusClient> logger)
     {
         _httpClient =  httpClient;
+        _logger = logger;
     }
     
     public async Task<IReadOnlyList<SubmissionDto>> GetSubmissionsAsync(string accountUrl, int lastCheckedSubmissionId, CancellationToken ct)
@@ -33,7 +35,7 @@ internal class TimusClient : IPlatformClient
         }
         catch (HttpRequestException ex)
         {
-            //_logger.LogWarning(ex, "Timus request failed for {Url}", currentUrl);
+            _logger.LogWarning(ex, "Timus request failed for {Url}", accountUrl);
         }
         catch { }
         
