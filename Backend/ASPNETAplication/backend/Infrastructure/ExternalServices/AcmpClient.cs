@@ -1,5 +1,4 @@
 ﻿using System.Globalization;
-using System.Net.Http.Headers;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
@@ -11,19 +10,14 @@ namespace Backend.Infrastructure.ExternalServices;
 
 internal class AcmpClient : IPlatformClient
 {
-    private static readonly HttpClient HttpClient;
-    private static readonly HtmlParser Parser;
+    private readonly HttpClient _httpClient;
+    private static readonly HtmlParser Parser = new();
     private const string DateFormat = "dd.MM.yyyy HH:mm:ss";
     private const string Url = "https://acmp.ru/";
 
-    static AcmpClient()
+    internal AcmpClient(HttpClient httpClient)
     {
-        HttpClient =  new HttpClient();
-        HttpClient.Timeout = TimeSpan.FromSeconds(30);
-        Parser =  new HtmlParser();
-        HttpClient.DefaultRequestHeaders.AcceptLanguage.Add(new StringWithQualityHeaderValue("en-US"));
-        HttpClient.DefaultRequestHeaders.AcceptLanguage.Add(new StringWithQualityHeaderValue("en", 0.9));
-        HttpClient.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36");
+        _httpClient =  httpClient;
     }
     
     public async Task<IReadOnlyList<SubmissionDto>> GetSubmissionsAsync(string accountUrl, int lastCheckedSubmissionId, CancellationToken ct)
@@ -53,7 +47,7 @@ internal class AcmpClient : IPlatformClient
         var currentUrl = accountUrl;
         while (currentUrl != null && active && !ct.IsCancellationRequested)
         {
-            var response = await HttpClient.GetStringAsync(currentUrl, ct);
+            var response = await _httpClient.GetStringAsync(currentUrl, ct);
             var document = await Parser.ParseDocumentAsync(response);
             var submissions = document.QuerySelectorAll("table.main.refresh tr.gray, table.main.refresh tr.white");
             foreach (var submission in submissions)
