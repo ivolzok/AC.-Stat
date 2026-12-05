@@ -130,8 +130,6 @@
 
 # Задачи (системные, оцененные)
 
-> Парсера условия пока не будет, просто сслка на ориг сайт
-
 ## GET    /api/v1/problems — поиск задач
 
 ## GET    /api/v1/problems/{problemId} — детали задачи 
@@ -141,7 +139,7 @@
 ```json
 {
     "link": "www.timus.ru/abc_problem",
-    "tags": ["обратный корень", "дейкстра", "bfs"],
+    "tagsId": [1, 12, 25],
     "rate": 344
 }
 ```
@@ -154,7 +152,7 @@
 
 ```json
 {
-    "tags": ["обратный корень", "bfs"],
+    "tagsId": [1, 12],
     "rate": 666
 }
 ```
@@ -174,29 +172,8 @@
     "pool": {
         "name": "Подготовка к олимпиаде",
         "description": "Мои лучшие задачи",
-        "tags": ["dp", "graphs"],
-        "myProblems": [
-            {
-              "id": 2,
-              "problem": {
-                  "id": 2,
-                  "name": "A+B",
-                  "site": "timus"
-              },
-              "rate": 101,
-              "tags": ["математика"]
-            },
-            {
-              "id": 3,
-              "problem": {
-                  "id": 3,
-                  "name": "A+B",
-                  "site": "acmp"
-              },
-              "rate": 1000,
-              "tags": ["математика"]
-            }
-        ]
+        "tagsId": [2, 55],
+        "myProblemsId": [1, 3, 5]
     }
 }
 ```
@@ -212,29 +189,8 @@
     "pool": {
         "name": "Подготовка к олимпиаде",
         "description": "Мои лучшие задачи",
-        "tags": ["dp", "graphs"],
-        "myProblems": [
-            {
-              "id": 2,
-              "problem": {
-                  "id": 2,
-                  "name": "A+B",
-                  "site": "timus"
-              },
-              "rate": 101,
-              "tags": ["математика"]
-            },
-            {
-              "id": 3,
-              "problem": {
-                  "id": 3,
-                  "name": "A+B",
-                  "site": "acmp"
-              },
-              "rate": 1000,
-              "tags": ["математика"]
-            }
-        ]
+        "tagsId": [3, 4],
+        "myProblemsId": [1, 2, 3]
     }
 }
 ```
@@ -250,7 +206,7 @@
 ## GET    /api/v1/groups/{groupId}/contests — список контестов группы
 
 ## POST   /api/v1/groups/{groupId}/contests — создать контест
-Здесь мы вибараем пулл и оцениваем задачи из пулла. В массиве poolProblems у нас есть список задач с проставленными баллами (id - id задачи, которая лежит в пулле, points - стоимость)
+Здесь мы вибараем пулл и оцениваем задачи из пулла. В массиве problems у нас есть список задач с проставленными баллами (id - id задачи, которая лежит в пулле, points - стоимость)
 
 
 ```json
@@ -259,17 +215,19 @@
     "description": "Для пары 1",
     "startsAt": "2026-11-07T14:30:00Z",
     "endsAt": "2026-11-09T14:30:00Z",
-    "poolId": 7,
-    "poolProblems":[
+    "pool": {
+        "id": 7,
+        "problems": [
             {
-              "id":52,
-              "points": 2
+                "myProblemId": 52,
+                "points": 2
             },
             {
-              "id": 42,
-              "points": 10
+                "myProblemId": 42,
+                "points": 10
             }
-    ]
+        ]
+    }
 }
 ```
 
@@ -291,3 +249,5 @@
 # Тэги
 
 ## GET    /api/v1/tags — список системных тэгов
+
+## GET    /api/v1/tags/{id} - тэг по id
