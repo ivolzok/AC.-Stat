@@ -33,7 +33,6 @@ internal class TimusClient : IPlatformClient
         }
         catch (HttpRequestException ex)
         {
-            //_logger.LogWarning(ex, "Timus request failed for {Url}", currentUrl);
         }
         catch { }
         
