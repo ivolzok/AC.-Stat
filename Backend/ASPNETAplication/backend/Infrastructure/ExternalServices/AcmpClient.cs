@@ -11,15 +11,13 @@ namespace Backend.Infrastructure.ExternalServices;
 internal class AcmpClient : IPlatformClient
 {
     private readonly HttpClient _httpClient;
-    private readonly ILogger<AcmpClient> _logger;
     private static readonly HtmlParser Parser = new();
     private const string DateFormat = "dd.MM.yyyy HH:mm:ss";
     private const string Url = "https://acmp.ru/";
 
-    internal AcmpClient(HttpClient httpClient, ILogger<AcmpClient> logger)
+    internal AcmpClient(HttpClient httpClient)
     {
         _httpClient =  httpClient;
-        _logger = logger;
     }
     
     public async Task<IReadOnlyList<SubmissionDto>> GetSubmissionsAsync(string accountUrl, int lastCheckedSubmissionId, CancellationToken ct)
@@ -35,7 +33,6 @@ internal class AcmpClient : IPlatformClient
         }
         catch (HttpRequestException ex)
         {
-            _logger.LogWarning(ex, "Acmp request failed for {Url}", accountUrl);
         }
         catch { }
         
