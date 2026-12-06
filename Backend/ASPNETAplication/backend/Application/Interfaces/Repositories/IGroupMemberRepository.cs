@@ -1,0 +1,29 @@
+﻿using Backend.Domain.Entities;
+
+namespace Backend.Application.Interfaces.Repositories;
+
+internal interface IGroupMemberRepository
+{
+    Task<UserToGroup?> GetAsync(
+        int userId,
+        int groupId,
+        CancellationToken ct);
+
+    Task<IReadOnlyList<UserToGroup>> GetByUserIdAsync(
+        int userId,
+        CancellationToken ct);
+
+    Task<IReadOnlyList<UserToGroup>> GetByGroupIdAsync(
+        int groupId,
+        CancellationToken ct);
+
+    Task<int> CountByGroupIdAsync(
+        int groupId,
+        CancellationToken ct);
+
+    void Add(
+        UserToGroup member,
+        CancellationToken ct);
+
+    void Remove(UserToGroup member);
+}
