@@ -48,8 +48,7 @@ internal class Invitation
     internal void IncrementUses()
     {
         if (!IsActive())
-            throw new InvalidOperationException(
-                "Invitation usage limit has been reached");
+            throw new InvalidOperationException("Invitation usage limit has been reached");
 
         UsesCount++;
         UpdatedAt = DateTime.UtcNow;

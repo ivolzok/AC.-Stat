@@ -4,6 +4,8 @@ namespace Backend.Application.Interfaces.Repositories;
 
 internal interface IInvitationRepository
 {
+    // groupId нужен, тк это не позволит менеджеру одной группы
+    // удалить приглашение другой группы, подставив чужой id приглашения
     Task<Invitation?> GetByIdAsync(
         int groupId,
         int invitationId,

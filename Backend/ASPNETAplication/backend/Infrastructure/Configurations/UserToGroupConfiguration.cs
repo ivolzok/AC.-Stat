@@ -37,7 +37,7 @@ internal class UserToGroupConfiguration : IEntityTypeConfiguration<UserToGroup>
             .HasForeignKey(x => x.UserId)
             .OnDelete(DeleteBehavior.Restrict);
 
-        builder.HasOne<Group>()
+        builder.HasOne(x => x.Group)
             .WithMany()
             .HasForeignKey(x => x.GroupId)
             .OnDelete(DeleteBehavior.Cascade);

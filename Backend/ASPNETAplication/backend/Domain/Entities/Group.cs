@@ -27,7 +27,8 @@ internal class Group
         if (name.Length > MaxNameLength)
             throw new ArgumentException("Group name is too long");
 
-        ArgumentNullException.ThrowIfNull(description);
+        if (description == null)
+            throw new ArgumentException("Group description cannot be null");
 
         if (description.Length > MaxDescriptionLength)
             throw new ArgumentException("Group description is too long");
