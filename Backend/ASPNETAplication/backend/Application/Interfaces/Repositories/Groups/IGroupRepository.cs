@@ -1,7 +1,7 @@
 ﻿using Backend.Application.Groups.DTOs;
-using Backend.Domain.Entities;
+using Backend.Domain.Entities.Groups;
 
-namespace Backend.Application.Interfaces.Repositories;
+namespace Backend.Application.Interfaces.Repositories.Groups;
 
 internal interface IGroupRepository
 {

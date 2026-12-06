@@ -1,6 +1,6 @@
 ﻿using Backend.Domain.Enums;
 
-namespace Backend.Domain.Entities;
+namespace Backend.Domain.Entities.Groups;
 
 internal class UserToGroup
 {

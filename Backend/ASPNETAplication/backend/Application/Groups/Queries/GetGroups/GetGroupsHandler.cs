@@ -1,4 +1,4 @@
-﻿using Backend.Application.Interfaces.Repositories;
+﻿using Backend.Application.Interfaces.Repositories.Groups;
 using MediatR;
 
 namespace Backend.Application.Groups.Queries.GetGroups;
