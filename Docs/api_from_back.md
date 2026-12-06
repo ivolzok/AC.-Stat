@@ -176,7 +176,7 @@
 }
 ```
 
-## POST   /api/v1/auth/login — вход. Назначается JWT токен, если is_verified = true
+## POST   /api/v1/auth/login — вход. Назначается JWT токен, если is_verified = true. Frontend сохраняет токен в SessionStorage
 
 400 Bad Request — не переданы email/password.
 ```json
@@ -226,11 +226,12 @@
 200 OK
 ```json
 { 
-    "message": "Успешный вход"
+    "message": "Успешный вход",
+    "token": "eyJhbGciOiJIUzI1NiIs..."
 }
 ```
 
-## POST   /api/v1/auth/logout — выход 
+## POST   /api/v1/auth/logout — выход. Front удаляет токен из SessionStorage
 
 401 Unauthorized
 ```json

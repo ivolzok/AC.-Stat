@@ -25,7 +25,7 @@
 }
 ```
 
-## POST /api/v1/auth/login — вход (возвращает JWT токен)
+## POST /api/v1/auth/login — вход (возвращает JWT токен) Frontend сохраняет токен в SessionStorage
 
 ```json
 { 
@@ -34,7 +34,7 @@
 }
 ```
 
-## POST /api/v1/auth/logout — выход (Тело не нужно, отправляем JWT Token в заголовке) 
+## POST /api/v1/auth/logout — выход (Тело не нужно, отправляем JWT Token в заголовке) Frontend удаляет токен из SessionStorage
 
 ## PUT  /api/v1/auth/me — обновить основную страницу профиля
 
