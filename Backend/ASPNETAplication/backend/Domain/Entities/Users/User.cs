@@ -1,19 +1,18 @@
 using Backend.Domain.Enums;
 
-namespace Backend.Domain.Entities;
+namespace Backend.Domain.Entities.Users;
 
 internal class User
 {
+    internal const int MaxLength = 150;
+    
     public int Id { get; private set; }
     public string Email { get; private set; }
-    public bool IsVerified { get; private set; }
     public string? Name { get; private set; }
     public string? Organization { get; private set; }
     public UserStatusType Status { get; private set; }
     public string PasswordHash { get; private set; }
     public DateTime LastActivityDate { get; private set; }
-
-    private const int _maxLength = 150;
 
     internal User(string email, string pwdHash)
     {
@@ -25,9 +24,6 @@ internal class User
     }
 
     private User() { }
-
-    internal void Verify()
-        => IsVerified = true;
 
     internal void UpdateActivityDate(DateTime newActivityDate)
     {
@@ -55,7 +51,7 @@ internal class User
 
     internal void ChangeStatus(UserStatusType newStatus)
     {
-        if (newStatus != UserStatusType.Student && newStatus != UserStatusType.Teacher)
+        if (!Enum.IsDefined(newStatus))
             throw new ArgumentException("Unrecognized user status");
 
         Status = newStatus;
@@ -63,13 +59,13 @@ internal class User
 
     private static void CheckLength(string field, string fieldName)
     {
-        if (field.Length > _maxLength)
+        if (field.Length > MaxLength)
             throw new ArgumentException($"{fieldName} cannot be longer than 150 characters");
     }
 
     private static void CheckNullOrEmpty(string field, string fieldName)
     {
-        if (string.IsNullOrWhiteSpace((field)))
+        if (string.IsNullOrWhiteSpace(field))
             throw new ArgumentException($"{fieldName} cannot be null or empty");
     }
 }

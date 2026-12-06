@@ -1,4 +1,5 @@
 ﻿using Backend.Domain.Entities.Groups;
+using Backend.Domain.Entities.Users;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
