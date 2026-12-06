@@ -17,10 +17,18 @@
 
 ## POST /api/v1/auth/register/confirmation — Отправить код подтверждения на почту
 
+```json
+{
+    "email": "example@gmail.com"
+}
+```
+
 ## POST /api/v1/auth/register/confirmation-code — Ввести код подтверждения с почты
 
 ```json
 {
+    "email": "example@gmail.com",
+    "password": "qwerty123",
     "code": 6554378
 }
 ```

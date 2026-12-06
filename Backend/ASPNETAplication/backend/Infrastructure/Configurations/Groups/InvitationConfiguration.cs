@@ -3,7 +3,7 @@ using Backend.Domain.Enums;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Metadata.Builders;
 
-namespace Backend.Infrastructure.Configurations;
+namespace Backend.Infrastructure.Configurations.Groups;
 
 internal class InvitationConfiguration : IEntityTypeConfiguration<Invitation>
 {
