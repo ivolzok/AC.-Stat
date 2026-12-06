@@ -1,0 +1,45 @@
+﻿using Backend.Domain.Entities;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Metadata.Builders;
+
+namespace Backend.Infrastructure.Configurations;
+
+internal class UserToGroupConfiguration : IEntityTypeConfiguration<UserToGroup>
+{
+    public void Configure(EntityTypeBuilder<UserToGroup> builder)
+    {
+        builder.ToTable("UserToGroups");
+
+        builder.HasKey(x => new { x.UserId, x.GroupId });
+
+        builder.Property(x => x.UserId)
+            .IsRequired();
+
+        builder.Property(x => x.GroupId)
+            .IsRequired();
+
+        builder.Property(x => x.Role)
+            .IsRequired()
+            .IsConcurrencyToken();
+
+        builder.Property(x => x.CreatedAt)
+            .IsRequired()
+            .HasColumnType("timestamp with time zone");
+
+        builder.Property(x => x.UpdatedAt)
+            .IsRequired()
+            .HasColumnType("timestamp with time zone");
+
+        builder.HasIndex(x => x.GroupId);
+
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(x => x.UserId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        builder.HasOne<Group>()
+            .WithMany()
+            .HasForeignKey(x => x.GroupId)
+            .OnDelete(DeleteBehavior.Cascade);
+    }
+}

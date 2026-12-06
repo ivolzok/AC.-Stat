@@ -1,0 +1,39 @@
+﻿namespace Backend.Domain.Entities;
+
+internal class Group
+{
+    internal const int MaxNameLength = 100;
+    internal const int MaxDescriptionLength = 1000;
+
+    public int Id { get; private set; }
+    public string Name { get; private set; } = null!;
+    public string Description { get; private set; } = null!;
+    public DateTime CreatedAt { get; private set; }
+    public DateTime UpdatedAt { get; private set; }
+
+    private Group() { }
+
+    internal Group(string name, string description)
+    {
+        UpdateDetails(name, description);
+        CreatedAt = DateTime.UtcNow;
+    }
+
+    internal void UpdateDetails(string name, string description)
+    {
+        if (string.IsNullOrWhiteSpace(name))
+            throw new ArgumentException("Group name cannot be empty");
+
+        if (name.Length > MaxNameLength)
+            throw new ArgumentException("Group name is too long");
+
+        ArgumentNullException.ThrowIfNull(description);
+
+        if (description.Length > MaxDescriptionLength)
+            throw new ArgumentException("Group description is too long");
+
+        Name = name;
+        Description = description;
+        UpdatedAt = DateTime.UtcNow;
+    }
+}
