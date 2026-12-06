@@ -1,4 +1,5 @@
-﻿using Backend.Domain.Entities;
+﻿using Backend.Application.Groups.DTOs;
+using Backend.Domain.Entities;
 
 namespace Backend.Application.Interfaces.Repositories;
 
@@ -17,4 +18,8 @@ internal interface IGroupRepository
         CancellationToken ct);
 
     void Remove(Group group);
+    
+    Task<IReadOnlyList<GroupDto>> GetUserGroupsAsync(
+        int userId,
+        CancellationToken ct);
 }

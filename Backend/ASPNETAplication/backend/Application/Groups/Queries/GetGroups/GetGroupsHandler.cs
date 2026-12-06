@@ -1,11 +1,21 @@
-﻿using MediatR;
+﻿using Backend.Application.Interfaces.Repositories;
+using MediatR;
 
 namespace Backend.Application.Groups.Queries.GetGroups;
 
 internal sealed class GetGroupsHandler : IRequestHandler<GetGroupsQuery, GetGroupsResponse>
 {
-    public Task<GetGroupsResponse> Handle(GetGroupsQuery request, CancellationToken ct)
+    private readonly IGroupRepository _groupRepository;
+
+    public GetGroupsHandler(IGroupRepository groupRepository)
     {
-        throw new NotImplementedException();
+        _groupRepository = groupRepository;
+    }
+
+    public async Task<GetGroupsResponse> Handle(GetGroupsQuery request, CancellationToken ct)
+    {
+        var groups = await _groupRepository.GetUserGroupsAsync(request.UserId, ct);
+
+        return new GetGroupsResponse(groups);
     }
 }

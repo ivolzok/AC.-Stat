@@ -1,10 +1,16 @@
-﻿using Backend.Domain.Entities;
+﻿using Backend.Application.Groups.DTOs;
+using Backend.Domain.Entities;
 
 namespace Backend.Application.Interfaces.Repositories;
 
 internal interface IGroupMemberRepository
 {
     Task<UserToGroup?> GetAsync(
+        int userId,
+        int groupId,
+        CancellationToken ct);
+    
+    Task<bool> ExistsAsync(
         int userId,
         int groupId,
         CancellationToken ct);
@@ -26,4 +32,8 @@ internal interface IGroupMemberRepository
         CancellationToken ct);
 
     void Remove(UserToGroup member);
+    
+    Task<IReadOnlyList<MemberDto>> GetMembersAsync(
+        int groupId,
+        CancellationToken ct);
 }
