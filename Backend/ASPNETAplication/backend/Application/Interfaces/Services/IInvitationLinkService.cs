@@ -1,4 +1,4 @@
-﻿namespace Backend.Application.Interfaces;
+﻿namespace Backend.Application.Interfaces.Services;
 
 internal interface IInvitationLinkService
 {

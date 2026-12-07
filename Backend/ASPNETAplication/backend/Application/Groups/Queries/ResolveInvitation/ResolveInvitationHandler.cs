@@ -1,7 +1,7 @@
 ﻿using Backend.Application.Exceptions;
 using Backend.Application.Groups.DTOs;
-using Backend.Application.Interfaces;
 using Backend.Application.Interfaces.Repositories.Groups;
+using Backend.Application.Interfaces.Services;
 using MediatR;
 
 namespace Backend.Application.Groups.Queries.ResolveInvitation;

@@ -1,6 +1,6 @@
 ﻿using Backend.Application.Exceptions;
 using Backend.Application.Groups.DTOs;
-using Backend.Application.Interfaces;
+using Backend.Application.Interfaces.Services;
 using Backend.Application.Interfaces.Repositories.Groups;
 using Backend.Domain.Enums;
 using MediatR;
