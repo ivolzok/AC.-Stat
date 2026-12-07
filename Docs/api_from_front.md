@@ -169,9 +169,7 @@
 
 # Пуллы задач
 
-## GET    /api/v1/pools/active — список моих активных пуллов
-
-## GET    /api/v1/pools/archive — список моих архивных пуллов
+## GET    /api/v1/pools — список моих пуллов
 
 ## POST   /api/v1/pools/active — создать пулл 
 
@@ -186,11 +184,9 @@
 }
 ```
 
-## GET    /api/v1/pools/active/{poolId} — информация о активном пулле (задачи, описание)
+## GET    /api/v1/pools/{poolId} — информация о пулле (задачи, описание)
 
-## GET    /api/v1/pools/archive/{poolId} — информация о архивном пулле (задачи, описание)
-
-## PUT    /api/v1/pools/active/{poolId} — редактировать активный пулл 
+## PUT    /api/v1/pools/{poolId} — редактировать пулл 
 
 ```json
 {
@@ -203,9 +199,7 @@
 }
 ```
 
-## DELETE /api/v1/pools/active/{poolId} — удалить пулл (фактически → в архив)
-
-## POST   /api/v1/pools/archive/{poolId} — вернуть из архива
+## DELETE /api/v1/pools/active/{poolId} — удалить пулл
 
 # Контесты
 
