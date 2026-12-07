@@ -15,8 +15,8 @@ internal class Group
 
     internal Group(string name, string description)
     {
-        UpdateDetails(name, description);
         CreatedAt = DateTime.UtcNow;
+        UpdateDetails(name, description);
     }
 
     internal void UpdateDetails(string name, string description)

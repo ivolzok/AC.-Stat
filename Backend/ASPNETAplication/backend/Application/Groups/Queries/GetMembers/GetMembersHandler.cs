@@ -1,10 +1,11 @@
 ﻿using Backend.Application.Exceptions;
+using Backend.Application.Groups.DTOs;
 using Backend.Application.Interfaces.Repositories.Groups;
 using MediatR;
 
 namespace Backend.Application.Groups.Queries.GetMembers;
 
-internal sealed class GetMembersHandler : IRequestHandler<GetMembersQuery, GetMembersResponse>
+internal sealed class GetMembersHandler : IRequestHandler<GetMembersQuery, IReadOnlyList<MemberDto>>
 {
     private readonly IGroupRepository _groupRepository;
     private readonly IGroupMemberRepository _memberRepository;
@@ -15,7 +16,7 @@ internal sealed class GetMembersHandler : IRequestHandler<GetMembersQuery, GetMe
         _memberRepository = memberRepository;
     }
 
-    public async Task<GetMembersResponse> Handle(GetMembersQuery request, CancellationToken ct)
+    public async Task<IReadOnlyList<MemberDto>> Handle(GetMembersQuery request, CancellationToken ct)
     {
         var groupExists = await _groupRepository.ExistsAsync(request.GroupId, ct);
 
@@ -29,6 +30,6 @@ internal sealed class GetMembersHandler : IRequestHandler<GetMembersQuery, GetMe
 
         var members = await _memberRepository.GetMembersAsync(request.GroupId, ct);
 
-        return new GetMembersResponse(members);
+        return members;
     }
 }

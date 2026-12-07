@@ -1,9 +1,10 @@
-﻿using Backend.Application.Interfaces.Repositories.Groups;
+﻿using Backend.Application.Groups.DTOs;
+using Backend.Application.Interfaces.Repositories.Groups;
 using MediatR;
 
 namespace Backend.Application.Groups.Queries.GetGroups;
 
-internal sealed class GetGroupsHandler : IRequestHandler<GetGroupsQuery, GetGroupsResponse>
+internal sealed class GetGroupsHandler : IRequestHandler<GetGroupsQuery, IReadOnlyList<GroupDto>>
 {
     private readonly IGroupRepository _groupRepository;
 
@@ -12,10 +13,10 @@ internal sealed class GetGroupsHandler : IRequestHandler<GetGroupsQuery, GetGrou
         _groupRepository = groupRepository;
     }
 
-    public async Task<GetGroupsResponse> Handle(GetGroupsQuery request, CancellationToken ct)
+    public async Task<IReadOnlyList<GroupDto>> Handle(GetGroupsQuery request, CancellationToken ct)
     {
         var groups = await _groupRepository.GetUserGroupsAsync(request.UserId, ct);
 
-        return new GetGroupsResponse(groups);
+        return groups;
     }
 }

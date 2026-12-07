@@ -7,7 +7,7 @@ using MediatR;
 
 namespace Backend.Application.Groups.Queries.GetInvitations;
 
-internal sealed class GetInvitationsHandler : IRequestHandler<GetInvitationsQuery, GetInvitationsResponse>
+internal sealed class GetInvitationsHandler : IRequestHandler<GetInvitationsQuery, IReadOnlyList<InvitationDto>>
 {
     private readonly IGroupRepository _groupRepository;
     private readonly IGroupMemberRepository _memberRepository;
@@ -26,7 +26,7 @@ internal sealed class GetInvitationsHandler : IRequestHandler<GetInvitationsQuer
         _linkService = linkService;
     }
 
-    public async Task<GetInvitationsResponse> Handle(GetInvitationsQuery request, CancellationToken ct)
+    public async Task<IReadOnlyList<InvitationDto>> Handle(GetInvitationsQuery request, CancellationToken ct)
     {
         var groupExists = await _groupRepository.ExistsAsync(request.GroupId, ct);
 
@@ -48,6 +48,6 @@ internal sealed class GetInvitationsHandler : IRequestHandler<GetInvitationsQuer
                 invitation.Role.ToString().ToLowerInvariant()))
             .ToList();
 
-        return new GetInvitationsResponse(invites);
+        return invites;
     }
 }
