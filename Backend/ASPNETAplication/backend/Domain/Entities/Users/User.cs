@@ -8,8 +8,8 @@ internal class User
     
     public int Id { get; private set; }
     public string Email { get; private set; }
-    public string? Name { get; private set; }
-    public string? Organization { get; private set; }
+    public string Name { get; private set; } = string.Empty;
+    public string Organization { get; private set; } = string.Empty;
     public UserStatusType Status { get; private set; }
     public string PasswordHash { get; private set; }
     public DateTime LastActivityDate { get; private set; }
@@ -43,10 +43,12 @@ internal class User
 
     internal void ChangeOrganization(string newOrganization)
     {
-        CheckNullOrEmpty(newOrganization, nameof(Organization));
+        if (newOrganization == null)
+            throw new ArgumentException("Organization cannot be null");
+        
         CheckLength(newOrganization, nameof(Organization));
 
-        Organization = newOrganization;
+        Organization = newOrganization.Trim();
     }
 
     internal void ChangeStatus(UserStatusType newStatus)

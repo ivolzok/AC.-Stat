@@ -3,7 +3,7 @@
 internal sealed record CurrentUserDto(
     int Id,
     string Email,
-    string? Name,
-    string? Organization,
+    string Name,
+    string Organization,
     string Status
 );

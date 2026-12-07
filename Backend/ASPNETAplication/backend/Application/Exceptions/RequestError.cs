@@ -7,5 +7,6 @@ internal enum RequestError
     Forbidden,
     NotFound,
     Conflict,
-    Gone
+    Gone,
+    TooManyRequests
 }

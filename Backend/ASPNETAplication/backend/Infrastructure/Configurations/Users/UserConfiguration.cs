@@ -23,12 +23,12 @@ internal class UserConfiguration
             .IsRequired();
 
         builder.Property(x => x.Name)
-            .IsRequired(false)
-            .HasMaxLength(150);
+            .HasMaxLength(150)
+            .IsRequired();
 
         builder.Property(x => x.Organization)
-            .IsRequired(false)
-            .HasMaxLength(150);
+            .HasMaxLength(150)
+            .IsRequired();
 
         builder.Property(x => x.Status)
             .IsRequired()
