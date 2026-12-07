@@ -29,4 +29,9 @@ internal interface IMyProblemRepository
         int userId,
         int myProblemId,
         CancellationToken ct);
+    
+    Task<bool> AllMyProblemsExistAsync(
+        int userId,
+        IReadOnlyCollection<int> myProblemIds,
+        CancellationToken ct);
 }

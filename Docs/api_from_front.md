@@ -171,7 +171,7 @@
 
 ## GET    /api/v1/pools — список моих пуллов
 
-## POST   /api/v1/pools/active — создать пулл 
+## POST   /api/v1/pools — создать пулл 
 
 ```json
 {
@@ -199,7 +199,7 @@
 }
 ```
 
-## DELETE /api/v1/pools/active/{poolId} — удалить пулл
+## DELETE /api/v1/pools/{poolId} — удалить пулл
 
 # Контесты
 
