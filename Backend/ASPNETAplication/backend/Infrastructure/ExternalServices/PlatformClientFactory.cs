@@ -1,5 +1,5 @@
-﻿using Backend.Domain.Enums;
-using Backend.Domain.Interfaces;
+﻿using Backend.Application.Interfaces.Parsers;
+using Backend.Domain.Enums;
 
 namespace Backend.Infrastructure.ExternalServices;
 

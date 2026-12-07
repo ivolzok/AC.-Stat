@@ -1,6 +1,6 @@
-﻿using Backend.Domain.Dto;
+﻿using Backend.Application.ServicesDTOs;
 
-namespace Backend.Domain.Interfaces;
+namespace Backend.Application.Interfaces.Parsers;
 
 internal interface IPlatformClient
 {

@@ -1,6 +1,6 @@
 ﻿using Backend.Domain.Enums;
 
-namespace Backend.Domain.Dto;
+namespace Backend.Application.ServicesDTOs;
 
 internal record SubmissionDto(
     int SubmissionId,

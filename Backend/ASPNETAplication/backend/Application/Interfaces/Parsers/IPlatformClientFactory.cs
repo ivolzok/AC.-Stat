@@ -1,6 +1,6 @@
 ﻿using Backend.Domain.Enums;
 
-namespace Backend.Domain.Interfaces;
+namespace Backend.Application.Interfaces.Parsers;
 
 internal interface IPlatformClientFactory
 {
