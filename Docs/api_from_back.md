@@ -23,14 +23,11 @@
 200 OK
 ```json
 {
-    "user":
-    {
-        "id": 42,
-        "email": "example@gmail.com",
-        "name": "Ivan",
-        "organization": "УрФУ",
-        "status": "teacher"
-    }
+  "id": 42,
+  "email": "example@gmail.com",
+  "name": "Ivan",
+  "organization": "УрФУ",
+  "status": "teacher"
 }
 ```
 
@@ -66,7 +63,7 @@
 }
 ```
 
-201 Created
+200 OK
 ```json
 {
     "message": "Для завершения регистрации подтвердите почту"
@@ -240,12 +237,12 @@
 }
 ```
 
-## POST   /api/v1/auth/login — вход. Назначается JWT токен, если is_verified = true. Frontend сохраняет токен в SessionStorage
+## POST   /api/v1/auth/login — вход. Назначается JWT токен. Frontend сохраняет токен в SessionStorage
 
 400 Bad Request — не переданы email/password.
 ```json
 {
-  "title": "ОOne or more validation errors occurred.",
+  "title": "One or more validation errors occurred.",
   "status": 400,
   "errors": {
     "email": [
@@ -367,21 +364,16 @@
 
 200 OK
 ```json
-{
-    "links":
-    [
-        {
-            "icon_url": "...",
-            "platform": "timus",
-            "link": "link1"
-        },
-        {
-            "icon_url": "...",
-            "platform": "acmp",
-            "link": "link2"
-        }
-    ] 
-}
+[
+    {
+        "platform": "timus",
+        "link": "link1"
+    },
+    {
+        "platform": "acmp",
+        "link": "link2"
+    }
+] 
 ```
 
 ## PUT    /api/v1/auth/me/testing-accounts — добавить ссылку на аккаунт
@@ -443,13 +435,10 @@
 200 OK
 ```json
 {
-    "user": 
-    {
-        "id": 42,
-        "name": "Ivan",
-        "organization": "УрФУ",
-        "status": "teacher"
-    }
+  "id": 42,
+  "name": "Ivan",
+  "organization": "УрФУ",
+  "status": "teacher"
 }
 ```
 
@@ -474,24 +463,22 @@
 
 200 OK
 ```json
-{
-    "groups": [
-        {
-            "id": 1,
-            "name": "Шоп 26-27",
-            "description": "",
-            "role": "manager",
-            "userCount": 10
-        },
-        {
-            "id": 2,
-            "name": "ПМИ-101",
-            "description": "Группа для первокурсников",
-            "role": "student",
-            "userCount": 12
-        }
-    ]
-}
+[
+  {
+      "id": 1,
+      "name": "Шоп 26-27",
+      "description": "",
+      "role": "manager",
+      "userCount": 10
+  },
+  {
+      "id": 2,
+      "name": "ПМИ-101",
+      "description": "Группа для первокурсников",
+      "role": "student",
+      "userCount": 12
+  }
+]
 ```
 
 ## POST   /api/v1/groups — создать группу
@@ -770,25 +757,23 @@
 
 200 OK
 ```json
-{
-    "members": [
-        {
-            "id": 42,
-            "name": "Ivan",
-            "role": "manager"
-        },
-        {
-            "id": 43,
-            "name": "Petr",
-            "role": "student"
-        },
-        {
-            "id": 44,
-            "name": "Anna",
-            "role": "student"
-        }
-    ]
-}
+[
+  {
+      "id": 42,
+      "name": "Ivan",
+      "role": "manager"
+  },
+  {
+      "id": 43,
+      "name": "Petr",
+      "role": "student"
+  },
+  {
+      "id": 44,
+      "name": "Anna",
+      "role": "student"
+  }
+]
 ```
 
 ## DELETE /api/v1/groups/{groupId}/members/{userId} — удалить участника
@@ -995,22 +980,20 @@
 
 200 OK
 ```json
-{
-  "invites":[
-    {
-      "id": 1,
-      "link": "some_link",
-      "maxUses": 20,
-      "role": "student"
-    },
-    {
-      "id": 2,
-      "link": "some_link",
-      "maxUses": 20,
-      "role": "manager"
-    }
-  ]
-}
+[
+  {
+    "id": 1,
+    "link": "some_link",
+    "maxUses": 20,
+    "role": "student"
+  },
+  {
+    "id": 2,
+    "link": "some_link",
+    "maxUses": 20,
+    "role": "manager"
+  }
+]
 ```
 
 ## POST   /api/v1/groups/{groupId}/invites — создать инвайт-ссылку (с лимитом человек) 
@@ -1494,26 +1477,24 @@
 
 200 OK
 ```json
-{
-    "problems": [
-        {
-            "id": 1,
-            "name": "Задача о рюкзаке",
-            "link": "https://timus.ru/abc_problem",
-            "site": "timus",
-            "rate": 42,
-            "tags": ["dp", "greedy", "рюкзак"]
-        },
-        {
-            "id": 2,
-            "name": "Кратчайший путь",
-            "link": "https://acmp.ru/xyz",
-            "site": "acmp",
-            "rate": 38,
-            "tags": ["графы", "дейкстра"]
-        }
-    ]
-}
+[
+  {
+      "id": 1,
+      "name": "Задача о рюкзаке",
+      "link": "https://timus.ru/abc_problem",
+      "site": "timus",
+      "rate": 42,
+      "tags": ["dp", "greedy", "рюкзак"]
+  },
+  {
+      "id": 2,
+      "name": "Кратчайший путь",
+      "link": "https://acmp.ru/xyz",
+      "site": "acmp",
+      "rate": 38,
+      "tags": ["графы", "дейкстра"]
+  }
+]
 ```
 
 ## GET    /api/v1/problems/{problemId} — детали задачи 
@@ -1692,30 +1673,28 @@
 
 200 OK
 ```json
-{
-    "myProblems": [
-        {
-            "id": 1,
-            "problem": {
-                "id": 1,
-                "name": "Задача о рюкзаке",
-                "site": "timus"
-            },
-            "rate": 344,
-            "tags": ["обратный корень", "дейкстра"]
-        },
-        {
-            "id": 2,
-            "problem": {
-                "id": 2,
-                "name": "A+B",
-                "site": "timus"
-            },
-            "rate": 10,
-            "tags": ["математика"]
-        }
-    ]
-}
+[
+  {
+      "id": 1,
+      "problem": {
+          "id": 1,
+          "name": "Задача о рюкзаке",
+          "site": "timus"
+      },
+      "rate": 344,
+      "tags": ["обратный корень", "дейкстра"]
+  },
+  {
+      "id": 2,
+      "problem": {
+          "id": 2,
+          "name": "A+B",
+          "site": "timus"
+      },
+      "rate": 10,
+      "tags": ["математика"]
+  }
+]
 ```
 
 ## GET    /api/v1/my-problems/{id} — моя оцененная задача
@@ -1932,24 +1911,22 @@
 
 200 OK
 ```json
-{
-    "pools": [
-        {
-            "id": 1,
-            "name": "Подготовка к олимпиаде",
-            "description": "Мои лучшие задачи",
-            "tags": ["dp", "graphs"],
-            "tasksCount": 12
-        },
-        {
-            "id": 2,
-            "name": "Старые задачи",
-            "description": "",
-            "tags": [],
-            "tasksCount": 5
-        }
-    ]
-}
+[
+  {
+      "id": 1,
+      "name": "Подготовка к олимпиаде",
+      "description": "Мои лучшие задачи",
+      "tags": ["dp", "graphs"],
+      "tasksCount": 12
+  },
+  {
+      "id": 2,
+      "name": "Старые задачи",
+      "description": "",
+      "tags": [],
+      "tasksCount": 5
+  }
+]
 ```
 
 ## GET    /api/v1/pools/archive — список моих архивных пуллов
@@ -1984,24 +1961,22 @@
 
 200 OK
 ```json
-{
-    "pools": [
-        {
-            "id": 1,
-            "name": "Подготовка к олимпиаде",
-            "description": "Мои лучшие задачи",
-            "tags": ["dp", "graphs"],
-            "tasksCount": 12
-        },
-        {
-            "id": 2,
-            "name": "Старые задачи",
-            "description": "",
-            "tags": [],
-            "tasksCount": 5
-        }
-    ]
-}
+[
+  {
+      "id": 1,
+      "name": "Подготовка к олимпиаде",
+      "description": "Мои лучшие задачи",
+      "tags": ["dp", "graphs"],
+      "tasksCount": 12
+  },
+  {
+      "id": 2,
+      "name": "Старые задачи",
+      "description": "",
+      "tags": [],
+      "tasksCount": 5
+  }
+]
 ```
 
 ## POST   /api/v1/pools/active — создать пулл 
@@ -2469,26 +2444,24 @@
 
 200 OK
 ```json
-{
-    "contests":[
-        {
-            "id": 42,
-            "name": "Пара 1",
-            "description": "Для пары 1",
-            "problemsCount": 12,
-            "startsAt": "2026-11-07T14:30:00Z",
-            "endsAt": "2026-11-09T14:30:00Z"
-        },
-        {
-            "id": 43,
-            "name": "Пара 2",
-            "description": "Для пары 2",
-            "problemsCount": 12,
-            "startsAt": "2026-11-07T14:30:00Z",
-            "endsAt": "2026-11-09T14:30:00Z"
-        }
-    ]
-}
+[
+  {
+      "id": 42,
+      "name": "Пара 1",
+      "description": "Для пары 1",
+      "problemsCount": 12,
+      "startsAt": "2026-11-07T14:30:00Z",
+      "endsAt": "2026-11-09T14:30:00Z"
+  },
+  {
+      "id": 43,
+      "name": "Пара 2",
+      "description": "Для пары 2",
+      "problemsCount": 12,
+      "startsAt": "2026-11-07T14:30:00Z",
+      "endsAt": "2026-11-09T14:30:00Z"
+  }
+]
 ```
 
 ## POST   /api/v1/groups/{groupId}/contests — создать контест. 	Создаётся независимая копия задач с баллами
@@ -2895,14 +2868,12 @@
 
 200 OK
 ```json
-{
-    "tags": [
-        { "id": 1, "name": "bfs" },
-        { "id": 2, "name": "dfs" },
-        { "id": 3, "name": "Дейкстра" },
-        { "id": 4, "name": "dp" }
-    ]
-}
+[
+    { "id": 1, "name": "bfs" },
+    { "id": 2, "name": "dfs" },
+    { "id": 3, "name": "Дейкстра" },
+    { "id": 4, "name": "dp" }
+]
 ```
 
 ## GET    /api/v1/tags/{id} - тэг по id
