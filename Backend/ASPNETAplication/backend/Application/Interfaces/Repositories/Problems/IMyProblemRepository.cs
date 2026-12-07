@@ -15,10 +15,6 @@ internal interface IMyProblemRepository
         int problemId,
         CancellationToken ct);
 
-    Task<int> CountByProblemIdAsync(
-        int problemId,
-        CancellationToken ct);
-
     void Add(
         MyProblem myProblem,
         CancellationToken ct);

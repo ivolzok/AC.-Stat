@@ -11,7 +11,7 @@ internal interface ITagRepository
     Task<IReadOnlyList<Tag>> GetAllAsync(
         CancellationToken ct);
 
-    Task<IReadOnlyList<int>> GetExistingIdsAsync(
+    Task<bool> AllTagsExistAsync(
         IReadOnlyCollection<int> tagIds,
-        CancellationToken ct);
+        CancellationToken ct); // [] => true
 }

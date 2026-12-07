@@ -24,7 +24,7 @@ internal class TagToProblemConfiguration : IEntityTypeConfiguration<TagToProblem
         builder.HasOne(x => x.Problem)
             .WithMany()
             .HasForeignKey(x => x.ProblemId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
 
         builder.HasOne<Tag>()
             .WithMany()
