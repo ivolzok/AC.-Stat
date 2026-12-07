@@ -1,5 +1,5 @@
 using Backend.Api.DTOs.Users;
-using Backend.Application.Exceptions;
+using Backend.Api.Extensions;
 using Backend.Application.Users.Commands.ConfirmRegistration;
 using Backend.Application.Users.Commands.Login;
 using Backend.Application.Users.Commands.Register;
@@ -89,7 +89,7 @@ public sealed class AuthController : ControllerBase
     [HttpPost("logout")]
     public IActionResult Logout()
     {
-        GetCurrentUserId();
+        User.GetCurrentUserId();
 
         return Ok(new
         {
@@ -100,7 +100,7 @@ public sealed class AuthController : ControllerBase
     [HttpGet("me")]
     public async Task<IActionResult> GetMe(CancellationToken ct)
     {
-        var query = new GetMeQuery(GetCurrentUserId());
+        var query = new GetMeQuery(User.GetCurrentUserId());
 
         var response = await _sender.Send(query, ct);
 
@@ -113,7 +113,7 @@ public sealed class AuthController : ControllerBase
         CancellationToken ct)
     {
         var command = new UpdateProfileCommand(
-            GetCurrentUserId(),
+            User.GetCurrentUserId(),
             request.Name,
             request.Organization,
             request.Status);
@@ -129,7 +129,7 @@ public sealed class AuthController : ControllerBase
     [HttpGet("me/testing-accounts")]
     public async Task<IActionResult> GetTestingAccounts(CancellationToken ct)
     {
-        var query = new GetTestingAccountsQuery(GetCurrentUserId());
+        var query = new GetTestingAccountsQuery(User.GetCurrentUserId());
 
         var response = await _sender.Send(query, ct);
 
@@ -142,7 +142,7 @@ public sealed class AuthController : ControllerBase
         CancellationToken ct)
     {
         var command = new UpdateTestingAccountCommand(
-            GetCurrentUserId(),
+            User.GetCurrentUserId(),
             request.Platform,
             request.Link);
 
@@ -152,15 +152,5 @@ public sealed class AuthController : ControllerBase
         {
             message = "Ссылка сохранена"
         });
-    }
-
-    private int GetCurrentUserId()
-    {
-        var value = User.FindFirst("sub")?.Value;
-
-        if (!int.TryParse(value, out var userId) || userId <= 0)
-            throw new RequestException(RequestError.Unauthorized, "Требуется авторизация");
-
-        return userId;
     }
 }

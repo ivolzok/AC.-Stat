@@ -1,5 +1,5 @@
 using Backend.Api.DTOs.Groups;
-using Backend.Application.Exceptions;
+using Backend.Api.Extensions;
 using Backend.Application.Groups.Commands.CreateGroup;
 using Backend.Application.Groups.Commands.CreateInvitation;
 using Backend.Application.Groups.Commands.DeleteGroup;
@@ -34,7 +34,7 @@ public sealed class GroupsController : ControllerBase
     [HttpGet]
     public async Task<IActionResult> GetGroups(CancellationToken ct)
     {
-        var query = new GetGroupsQuery(GetCurrentUserId());
+        var query = new GetGroupsQuery(User.GetCurrentUserId());
 
         var response = await _sender.Send(query, ct);
 
@@ -46,7 +46,7 @@ public sealed class GroupsController : ControllerBase
         [FromBody] CreateGroupRequest request,
         CancellationToken ct)
     {
-        var command = new CreateGroupCommand(GetCurrentUserId(), request.Name, request.Description);
+        var command = new CreateGroupCommand(User.GetCurrentUserId(), request.Name, request.Description);
 
         await _sender.Send(command, ct);
 
@@ -59,7 +59,7 @@ public sealed class GroupsController : ControllerBase
     [HttpGet("{groupId:int}")]
     public async Task<IActionResult> GetGroup([FromRoute] int groupId, CancellationToken ct)
     {
-        var query = new GetGroupQuery(GetCurrentUserId(), groupId);
+        var query = new GetGroupQuery(User.GetCurrentUserId(), groupId);
 
         var response = await _sender.Send(query, ct);
 
@@ -73,7 +73,7 @@ public sealed class GroupsController : ControllerBase
         CancellationToken ct)
     {
         var command = new UpdateGroupCommand(
-            GetCurrentUserId(),
+            User.GetCurrentUserId(),
             groupId,
             request.Name,
             request.Description);
@@ -89,7 +89,7 @@ public sealed class GroupsController : ControllerBase
     [HttpDelete("{groupId:int}")]
     public async Task<IActionResult> DeleteGroup([FromRoute] int groupId, CancellationToken ct)
     {
-        var command = new DeleteGroupCommand(GetCurrentUserId(), groupId);
+        var command = new DeleteGroupCommand(User.GetCurrentUserId(), groupId);
 
         await _sender.Send(command, ct);
 
@@ -102,7 +102,7 @@ public sealed class GroupsController : ControllerBase
     [HttpGet("{groupId:int}/members")]
     public async Task<IActionResult> GetMembers([FromRoute] int groupId, CancellationToken ct)
     {
-        var query = new GetMembersQuery(GetCurrentUserId(), groupId);
+        var query = new GetMembersQuery(User.GetCurrentUserId(), groupId);
 
         var response = await _sender.Send(query, ct);
 
@@ -115,7 +115,7 @@ public sealed class GroupsController : ControllerBase
         [FromRoute] int userId,
         CancellationToken ct)
     {
-        var command = new DeleteMemberCommand(GetCurrentUserId(), groupId, userId);
+        var command = new DeleteMemberCommand(User.GetCurrentUserId(), groupId, userId);
 
         await _sender.Send(command, ct);
 
@@ -132,7 +132,7 @@ public sealed class GroupsController : ControllerBase
         [FromBody] UpdateMemberRoleRequest request,
         CancellationToken ct)
     {
-        var command = new UpdateMemberRoleCommand(GetCurrentUserId(), groupId, userId, request.Role);
+        var command = new UpdateMemberRoleCommand(User.GetCurrentUserId(), groupId, userId, request.Role);
 
         await _sender.Send(command, ct);
 
@@ -145,7 +145,7 @@ public sealed class GroupsController : ControllerBase
     [HttpGet("{groupId:int}/invites")]
     public async Task<IActionResult> GetInvitations([FromRoute] int groupId, CancellationToken ct)
     {
-        var query = new GetInvitationsQuery(GetCurrentUserId(), groupId);
+        var query = new GetInvitationsQuery(User.GetCurrentUserId(), groupId);
 
         var response = await _sender.Send(query, ct);
 
@@ -159,7 +159,7 @@ public sealed class GroupsController : ControllerBase
         CancellationToken ct)
     {
         var command = new CreateInvitationCommand(
-            GetCurrentUserId(),
+            User.GetCurrentUserId(),
             groupId,
             request.MaxUses!.Value,
             request.Role);
@@ -178,7 +178,7 @@ public sealed class GroupsController : ControllerBase
         [FromRoute] int inviteId,
         CancellationToken ct)
     {
-        var command = new DeleteInvitationCommand(GetCurrentUserId(), groupId, inviteId);
+        var command = new DeleteInvitationCommand(User.GetCurrentUserId(), groupId, inviteId);
 
         await _sender.Send(command, ct);
 
@@ -193,7 +193,7 @@ public sealed class GroupsController : ControllerBase
         [FromBody] ResolveInvitationRequest request,
         CancellationToken ct)
     {
-        GetCurrentUserId();
+        User.GetCurrentUserId();
 
         var query = new ResolveInvitationQuery(request.Link);
 
@@ -207,7 +207,7 @@ public sealed class GroupsController : ControllerBase
         [FromBody] JoinGroupRequest request,
         CancellationToken ct)
     {
-        var command = new JoinGroupCommand(GetCurrentUserId(), request.Link);
+        var command = new JoinGroupCommand(User.GetCurrentUserId(), request.Link);
 
         await _sender.Send(command, ct);
 
@@ -215,15 +215,5 @@ public sealed class GroupsController : ControllerBase
         {
             message = "Вы присоединились к группе"
         });
-    }
-
-    private int GetCurrentUserId()
-    {
-        var value = User.FindFirst("sub")?.Value;
-
-        if (!int.TryParse(value, out var userId) || userId <= 0)
-            throw new RequestException(RequestError.Unauthorized, "Требуется авторизация");
-
-        return userId;
     }
 }
