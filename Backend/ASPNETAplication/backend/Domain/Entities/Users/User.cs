@@ -10,7 +10,7 @@ internal class User
     public string Email { get; private set; }
     public string Name { get; private set; } = string.Empty;
     public string Organization { get; private set; } = string.Empty;
-    public UserStatusType Status { get; private set; }
+    public UserStatusType Status { get; private set; } = UserStatusType.Student;
     public string PasswordHash { get; private set; }
     public DateTime LastActivityDate { get; private set; }
 
@@ -21,6 +21,7 @@ internal class User
         
         Email = email;
         PasswordHash = pwdHash;
+        LastActivityDate = DateTime.UtcNow;
     }
 
     private User() { }
