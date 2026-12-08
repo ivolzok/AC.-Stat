@@ -40,20 +40,20 @@ internal sealed class CreatePoolHandler : IRequestHandler<CreatePoolCommand>
     public async Task Handle(CreatePoolCommand request, CancellationToken ct)
     {
         await CheckTeacherAsync(request.UserId, ct);
-
-        PoolCommandValidation.ValidateDetails(request.Name, request.Description);
+        
+        var name = request.Name?.Trim();
+        var description = request.Description?.Trim();
+        PoolCommandValidation.ValidateDetails(name, description);
         PoolCommandValidation.ValidateTags(request.TagsId);
         PoolCommandValidation.ValidateMyProblems(request.MyProblemsId);
-
-        var name = request.Name.Trim();
+        
         var exists = await _poolRepository.ExistsByNameAsync(request.UserId, name, null, ct);
-
         if (exists)
             throw new RequestException(RequestError.Conflict, "Пул с таким названием уже существует");
 
         await CheckReferencesAsync(request.UserId, request.TagsId, request.MyProblemsId, ct);
 
-        var pool = new Pool(request.UserId, name, request.Description);
+        var pool = new Pool(request.UserId, name, description);
         _poolRepository.Add(pool, ct);
 
         foreach (var tagId in request.TagsId)
@@ -71,7 +71,6 @@ internal sealed class CreatePoolHandler : IRequestHandler<CreatePoolCommand>
     private async Task CheckTeacherAsync(int userId, CancellationToken ct)
     {
         var isTeacher = await _userRepository.IsTeacherAsync(userId, ct);
-
         if (!isTeacher)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к пуллам");
     }
@@ -83,12 +82,10 @@ internal sealed class CreatePoolHandler : IRequestHandler<CreatePoolCommand>
         CancellationToken ct)
     {
         var allTagsExist = await _tagRepository.AllTagsExistAsync(tagsId, ct);
-
         if (!allTagsExist)
             throw new RequestException(RequestError.Validation, "Тег не найден");
 
         var allMyProblemsExist = await _myProblemRepository.AllMyProblemsExistAsync(userId, myProblemsId, ct);
-
         if (!allMyProblemsExist)
             throw new RequestException(RequestError.NotFound, "Задача не найдена в вашем архиве");
     }

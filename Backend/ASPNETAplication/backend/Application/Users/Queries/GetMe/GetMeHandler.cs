@@ -17,7 +17,6 @@ internal sealed class GetMeHandler : IRequestHandler<GetMeQuery, CurrentUserDto>
     public async Task<CurrentUserDto> Handle(GetMeQuery request, CancellationToken ct)
     {
         var user = await _userRepository.GetByIdAsync(request.CurrentUserId, ct);
-
         if (user is null)
             throw new RequestException(RequestError.Unauthorized, "Требуется авторизация");
 

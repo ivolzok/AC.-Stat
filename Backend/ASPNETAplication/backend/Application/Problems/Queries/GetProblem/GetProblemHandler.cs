@@ -20,12 +20,10 @@ internal sealed class GetProblemHandler : IRequestHandler<GetProblemQuery, Syste
     public async Task<SystemProblemDetailsDto> Handle(GetProblemQuery request, CancellationToken ct)
     {
         var isTeacher = await _userRepository.IsTeacherAsync(request.UserId, ct);
-
         if (!isTeacher)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к задачам");
 
         var problem = await _problemRepository.GetProblemDetailsAsync(request.UserId, request.ProblemId, ct);
-
         if (problem is null)
             throw new RequestException(RequestError.NotFound, "Задача не найдена");
 

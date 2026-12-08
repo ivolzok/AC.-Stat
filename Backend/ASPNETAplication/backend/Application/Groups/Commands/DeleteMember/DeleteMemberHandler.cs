@@ -25,17 +25,14 @@ internal sealed class DeleteMemberHandler : IRequestHandler<DeleteMemberCommand>
     public async Task Handle(DeleteMemberCommand request, CancellationToken ct)
     {
         var groupExists = await _groupRepository.ExistsAsync(request.GroupId, ct);
-
         if (!groupExists)
             throw new RequestException(RequestError.NotFound, "Группа не найдена");
 
         var currentMember = await _memberRepository.GetAsync(request.UserId, request.GroupId, ct);
-
         if (currentMember is null || currentMember.Role != GroupRoleType.Manager)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для удаления участника");
 
         var targetMember = await _memberRepository.GetAsync(request.MemberId, request.GroupId, ct);
-
         if (targetMember is null)
             throw new RequestException(RequestError.NotFound, "Участник не найден");
 

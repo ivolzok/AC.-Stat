@@ -32,21 +32,17 @@ internal sealed class ConfirmRegistrationHandler : IRequestHandler<ConfirmRegist
     public async Task Handle(ConfirmRegistrationCommand request, CancellationToken ct)
     {
         var email = UserCommandValidation.NormalizeEmail(request.Email);
-
         UserCommandValidation.ValidatePassword(request.Password);
-
         UserCommandValidation.ValidateConfirmationCode(request.Code);
 
         if (await _userRepository.ExistsByEmailAsync(email, ct))
             throw new RequestException(RequestError.Conflict, "Аккаунт с этой почтой уже существует");
 
         var registration = await _registrationRepository.GetByEmailAsync(email, ct);
-
         if (registration is null || registration.IsExpired())
             throw new RequestException(RequestError.NotFound, "Незавершённая регистрация не найдена");
 
         var codeHash = registration.ConfirmationCodeHash;
-
         if (codeHash is null)
             throw new RequestException(RequestError.Validation, "Код подтверждения не был отправлен");
 

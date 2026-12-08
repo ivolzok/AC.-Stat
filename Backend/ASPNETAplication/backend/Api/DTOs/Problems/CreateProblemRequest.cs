@@ -2,10 +2,9 @@ using System.ComponentModel.DataAnnotations;
 
 namespace Backend.Api.DTOs.Problems;
 
-public sealed class CreateProblemRequest
+public sealed class CreateProblemRequest : IValidatableObject
 {
     [Required(ErrorMessage = "Некорректная ссылка")]
-    [StringLength(2048, ErrorMessage = "Некорректная ссылка")]
     public string Link { get; init; } = null!;
 
     [Required(ErrorMessage = "Необходимо указать теги")]
@@ -16,4 +15,12 @@ public sealed class CreateProblemRequest
     [Required(ErrorMessage = "Необходимо указать оценку")]
     [Range(0, 1000, ErrorMessage = "Оценка должна быть в диапазоне от 0 до 1000")]
     public int? Rate { get; init; }
+    
+    public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
+    {
+        if (Link is not null && Link.Trim().Length > 2048)
+        {
+            yield return new ValidationResult("Некорректная ссылка", new[] { nameof(Link) });
+        }
+    }
 }

@@ -50,7 +50,7 @@ public sealed class ProblemsController : ControllerBase
     {
         var command = new CreateProblemCommand(
             User.GetCurrentUserId(),
-            request.Link,
+            request.Link.Trim(),
             request.TagsId,
             request.Rate!.Value);
 

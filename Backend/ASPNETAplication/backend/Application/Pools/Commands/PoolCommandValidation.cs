@@ -10,7 +10,7 @@ internal static class PoolCommandValidation
         if (string.IsNullOrWhiteSpace(name))
             throw new RequestException(RequestError.Validation, "Имя пулла не может быть пустым");
 
-        if (name.Trim().Length > Pool.MaxNameLength)
+        if (name.Length > Pool.MaxNameLength)
             throw new RequestException(RequestError.Validation,
                 $"Максимальная длина имени {Pool.MaxNameLength} символов");
 

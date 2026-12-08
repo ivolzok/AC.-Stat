@@ -11,7 +11,7 @@ internal static class ContestCommandValidation
         if (string.IsNullOrWhiteSpace(name))
             throw new RequestException(RequestError.Validation, "Имя обязательно");
 
-        if (name.Trim().Length > Contest.MaxNameLength)
+        if (name.Length > Contest.MaxNameLength)
             throw new RequestException(RequestError.Validation,
                 $"Максимальная длина {Contest.MaxNameLength} символов");
 

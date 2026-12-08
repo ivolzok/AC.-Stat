@@ -46,7 +46,10 @@ public sealed class GroupsController : ControllerBase
         [FromBody] CreateGroupRequest request,
         CancellationToken ct)
     {
-        var command = new CreateGroupCommand(User.GetCurrentUserId(), request.Name, request.Description);
+        var command = new CreateGroupCommand(
+            User.GetCurrentUserId(), 
+            request.Name.Trim(), 
+            request.Description.Trim());
 
         await _sender.Send(command, ct);
 
@@ -75,8 +78,8 @@ public sealed class GroupsController : ControllerBase
         var command = new UpdateGroupCommand(
             User.GetCurrentUserId(),
             groupId,
-            request.Name,
-            request.Description);
+            request.Name.Trim(),
+            request.Description.Trim());
 
         await _sender.Send(command, ct);
 
@@ -195,7 +198,7 @@ public sealed class GroupsController : ControllerBase
     {
         User.GetCurrentUserId();
 
-        var query = new ResolveInvitationQuery(request.Link);
+        var query = new ResolveInvitationQuery(request.Link.Trim());
 
         var response = await _sender.Send(query, ct);
 
@@ -207,7 +210,7 @@ public sealed class GroupsController : ControllerBase
         [FromBody] JoinGroupRequest request,
         CancellationToken ct)
     {
-        var command = new JoinGroupCommand(User.GetCurrentUserId(), request.Link);
+        var command = new JoinGroupCommand(User.GetCurrentUserId(), request.Link.Trim());
 
         await _sender.Send(command, ct);
 

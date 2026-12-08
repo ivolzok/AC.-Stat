@@ -25,24 +25,21 @@ internal sealed class UpdateMemberRoleHandler : IRequestHandler<UpdateMemberRole
     public async Task Handle(UpdateMemberRoleCommand request, CancellationToken ct)
     {
         var groupExists = await _groupRepository.ExistsAsync(request.GroupId, ct);
-
         if (!groupExists)
             throw new RequestException(RequestError.NotFound, "Группа не найдена");
 
         var currentMember = await _memberRepository.GetAsync(request.UserId, request.GroupId, ct);
-
         if (currentMember is null || currentMember.Role != GroupRoleType.Manager)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для изменения роли");
 
         var targetMember = await _memberRepository.GetAsync(request.MemberId, request.GroupId, ct);
-
         if (targetMember is null)
             throw new RequestException(RequestError.NotFound, "Участник не найден в группе");
 
         if (targetMember.Role == GroupRoleType.Manager)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для изменения роли");
 
-        var role = GroupCommandValidation.ParseRole(request.Role);
+        var role = GroupCommandValidation.ParseRole(request.Role?.Trim());
 
         targetMember.ChangeRole(role);
 

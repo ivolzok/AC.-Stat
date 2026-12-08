@@ -19,12 +19,10 @@ internal sealed class GetGroupHandler : IRequestHandler<GetGroupQuery, GroupDto>
     public async Task<GroupDto> Handle(GetGroupQuery request, CancellationToken ct)
     {
         var group = await _groupRepository.GetByIdAsync(request.GroupId, ct);
-
         if (group is null)
             throw new RequestException(RequestError.NotFound, "Группа не найдена");
 
         var member = await _memberRepository.GetAsync(request.UserId, request.GroupId, ct);
-
         if (member is null)
             throw new RequestException(RequestError.Forbidden, "Нет доступа к этой группе");
 

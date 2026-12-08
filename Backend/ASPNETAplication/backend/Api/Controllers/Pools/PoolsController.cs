@@ -40,8 +40,8 @@ public sealed class PoolsController : ControllerBase
     {
         var command = new CreatePoolCommand(
             User.GetCurrentUserId(),
-            request.Pool.Name,
-            request.Pool.Description,
+            request.Pool.Name.Trim(),
+            request.Pool.Description.Trim(),
             request.Pool.TagsId,
             request.Pool.MyProblemsId);
 
@@ -72,8 +72,8 @@ public sealed class PoolsController : ControllerBase
         var command = new UpdatePoolCommand(
             User.GetCurrentUserId(),
             poolId,
-            request.Pool.Name,
-            request.Pool.Description,
+            request.Pool.Name.Trim(),
+            request.Pool.Description.Trim(),
             request.Pool.TagsId,
             request.Pool.MyProblemsId);
 

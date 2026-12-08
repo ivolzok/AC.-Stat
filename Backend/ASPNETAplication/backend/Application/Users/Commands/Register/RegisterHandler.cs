@@ -29,7 +29,6 @@ internal sealed class RegisterHandler : IRequestHandler<RegisterCommand>
     public async Task Handle(RegisterCommand request, CancellationToken ct)
     {
         var email = UserCommandValidation.NormalizeEmail(request.Email);
-
         UserCommandValidation.ValidateRegistrationPassword(request.Password);
 
         if (await _userRepository.ExistsByEmailAsync(email, ct))

@@ -28,11 +28,9 @@ internal sealed class LoginHandler : IRequestHandler<LoginCommand, LoginResponse
     public async Task<LoginResponse> Handle(LoginCommand request, CancellationToken ct)
     {
         var email = UserCommandValidation.NormalizeEmail(request.Email);
-
         UserCommandValidation.ValidatePassword(request.Password);
 
         var user = await _userRepository.GetByEmailAsync(email, ct);
-
         if (user is null ||
             !_passwordHasher.Verify(request.Password, user.PasswordHash))
             throw new RequestException(RequestError.Unauthorized, "Неверный логин или пароль");

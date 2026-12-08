@@ -17,7 +17,6 @@ internal sealed class GetUserHandler : IRequestHandler<GetUserQuery, UserDto>
     public async Task<UserDto> Handle(GetUserQuery request, CancellationToken ct)
     {
         var user = await _userRepository.GetByIdAsync(request.UserId, ct);
-
         if (user is null)
             throw new RequestException(RequestError.NotFound, "Пользователь не найден");
 

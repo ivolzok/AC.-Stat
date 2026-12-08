@@ -30,19 +30,17 @@ internal sealed class CreateInvitationHandler : IRequestHandler<CreateInvitation
     public async Task Handle(CreateInvitationCommand request, CancellationToken ct)
     {
         var groupExists = await _groupRepository.ExistsAsync(request.GroupId, ct);
-
         if (!groupExists)
             throw new RequestException(RequestError.NotFound, "Группа не найдена");
 
         var member = await _memberRepository.GetAsync(request.UserId, request.GroupId, ct);
-
         if (member is null || member.Role != GroupRoleType.Manager)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для создания инвайт-ссылки");
 
         if (request.MaxUses <= 0)
             throw new RequestException(RequestError.Validation, "Поле должно быть положительным числом");
 
-        var role = GroupCommandValidation.ParseRole(request.Role);
+        var role = GroupCommandValidation.ParseRole(request.Role?.Trim());
 
         var token = Convert.ToHexString(
                 RandomNumberGenerator.GetBytes(32))

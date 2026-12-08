@@ -25,12 +25,10 @@ internal sealed class DeletePoolHandler : IRequestHandler<DeletePoolCommand>
     public async Task Handle(DeletePoolCommand request, CancellationToken ct)
     {
         var isTeacher = await _userRepository.IsTeacherAsync(request.UserId, ct);
-
         if (!isTeacher)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к пуллам");
 
         var pool = await _poolRepository.GetByIdAsync(request.UserId, request.PoolId, ct);
-
         if (pool is null)
             throw new RequestException(RequestError.NotFound, "Пулл не найден в ваших пуллах");
 

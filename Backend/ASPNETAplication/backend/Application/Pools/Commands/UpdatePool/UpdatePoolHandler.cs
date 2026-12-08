@@ -40,25 +40,24 @@ internal sealed class UpdatePoolHandler : IRequestHandler<UpdatePoolCommand>
     public async Task Handle(UpdatePoolCommand request, CancellationToken ct)
     {
         await CheckTeacherAsync(request.UserId, ct);
-
-        PoolCommandValidation.ValidateDetails(request.Name, request.Description);
+        
+        var name = request.Name?.Trim();
+        var description = request.Description?.Trim();
+        PoolCommandValidation.ValidateDetails(name, description);
         PoolCommandValidation.ValidateTags(request.TagsId);
         PoolCommandValidation.ValidateMyProblems(request.MyProblemsId);
 
         var pool = await _poolRepository.GetByIdAsync(request.UserId, request.PoolId, ct);
-
         if (pool is null)
             throw new RequestException(RequestError.NotFound, "Пулл не найден в ваших пуллах");
-
-        var name = request.Name.Trim();
+        
         var exists = await _poolRepository.ExistsByNameAsync(request.UserId, name, pool.Id, ct);
-
         if (exists)
             throw new RequestException(RequestError.Conflict, "Пул с таким названием уже существует");
 
         await CheckReferencesAsync(request.UserId, request.TagsId, request.MyProblemsId, ct);
 
-        pool.UpdateDetails(name, request.Description);
+        pool.UpdateDetails(name, description);
 
         await UpdateTagsAsync(pool.Id, request.TagsId, ct);
         await UpdateMyProblemsAsync(pool.Id, request.MyProblemsId, ct);
@@ -116,7 +115,6 @@ internal sealed class UpdatePoolHandler : IRequestHandler<UpdatePoolCommand>
     private async Task CheckTeacherAsync(int userId, CancellationToken ct)
     {
         var isTeacher = await _userRepository.IsTeacherAsync(userId, ct);
-
         if (!isTeacher)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к пуллам");
     }
@@ -128,12 +126,10 @@ internal sealed class UpdatePoolHandler : IRequestHandler<UpdatePoolCommand>
         CancellationToken ct)
     {
         var allTagsExist = await _tagRepository.AllTagsExistAsync(tagsId, ct);
-
         if (!allTagsExist)
             throw new RequestException(RequestError.Validation, "Тег не найден");
 
         var allMyProblemsExist = await _myProblemRepository.AllMyProblemsExistAsync(userId, myProblemsId, ct);
-
         if (!allMyProblemsExist)
             throw new RequestException(RequestError.NotFound, "Задача не найдена в вашем архиве");
     }

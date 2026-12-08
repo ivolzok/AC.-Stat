@@ -37,6 +37,9 @@ internal class User
     internal void ChangeName(string newName)
     {
         CheckNullOrEmpty(newName, nameof(Name));
+        
+        newName = newName.Trim();
+        
         CheckLength(newName, nameof(Name));
 
         Name = newName;
@@ -47,9 +50,11 @@ internal class User
         if (newOrganization == null)
             throw new ArgumentException("Organization cannot be null");
         
+        newOrganization = newOrganization.Trim();
+        
         CheckLength(newOrganization, nameof(Organization));
 
-        Organization = newOrganization.Trim();
+        Organization = newOrganization;
     }
 
     internal void ChangeStatus(UserStatusType newStatus)

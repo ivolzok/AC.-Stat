@@ -2,6 +2,7 @@
 using Backend.Application.Exceptions;
 using Backend.Domain.Enums;
 using System.Text.RegularExpressions;
+using Backend.Domain.Entities.Users;
 
 namespace Backend.Application.Users.Commands;
 
@@ -46,14 +47,18 @@ internal static class UserCommandValidation
         if (string.IsNullOrWhiteSpace(name))
             throw new RequestException(RequestError.Validation, "Имя не может быть пустым");
 
-        if (name.Length > 150)
-            throw new RequestException(RequestError.Validation, "Имя не может быть длиннее 150 символов");
+        if (name.Length > User.MaxLength)
+            throw new RequestException(
+                RequestError.Validation, 
+                $"Имя не может быть длиннее {User.MaxLength} символов");
 
         if (organization is null)
             throw new RequestException(RequestError.Validation, "Поле организации обязательно");
 
-        if (organization.Length > 150)
-            throw new RequestException(RequestError.Validation, "Организация не может быть длиннее 150 символов");
+        if (organization.Length > User.MaxLength)
+            throw new RequestException(
+                RequestError.Validation, 
+                $"Организация не может быть длиннее {User.MaxLength} символов");
     }
 
     internal static UserStatusType ParseStatus(string status)

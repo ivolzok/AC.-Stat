@@ -31,13 +31,13 @@ internal class Pool
             throw new ArgumentException("Pool name cannot be empty");
 
         name = name.Trim();
-
         if (name.Length > MaxNameLength)
             throw new ArgumentException("Pool name is too long");
 
         if (description == null)
             throw new ArgumentException("Pool description cannot be null");
 
+        description = description.Trim();
         if (description.Length > MaxDescriptionLength)
             throw new ArgumentException("Pool description is too long");
 

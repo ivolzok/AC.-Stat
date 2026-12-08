@@ -1,4 +1,5 @@
 ﻿using Backend.Application.Exceptions;
+using Backend.Domain.Entities.Groups;
 using Backend.Domain.Enums;
 
 namespace Backend.Application.Groups.Commands;
@@ -10,14 +11,16 @@ internal static class GroupCommandValidation
         if (string.IsNullOrWhiteSpace(name))
             throw new RequestException(RequestError.Validation, "Имя группы не может быть пустым");
 
-        if (name.Length > 100)
-            throw new RequestException(RequestError.Validation, "Имя группы не может быть длиннее 100 символов");
+        if (name.Length > Group.MaxNameLength)
+            throw new RequestException(RequestError.Validation, 
+                $"Имя группы не может быть длиннее {Group.MaxNameLength} символов");
 
         if (description is null)
             throw new RequestException(RequestError.Validation, "Описание группы должно быть указано");
 
-        if (description.Length > 1000)
-            throw new RequestException(RequestError.Validation, "Описание группы не может быть длиннее 1000 символов");
+        if (description.Length > Group.MaxDescriptionLength)
+            throw new RequestException(RequestError.Validation, 
+                $"Описание группы не может быть длиннее {Group.MaxDescriptionLength} символов");
     }
 
     internal static GroupRoleType ParseRole(string role)

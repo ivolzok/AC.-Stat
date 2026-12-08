@@ -24,12 +24,14 @@ internal class Group
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Group name cannot be empty");
 
+        name = name.Trim();
         if (name.Length > MaxNameLength)
             throw new ArgumentException("Group name is too long");
 
         if (description == null)
             throw new ArgumentException("Group description cannot be null");
 
+        description = description.Trim();
         if (description.Length > MaxDescriptionLength)
             throw new ArgumentException("Group description is too long");
 

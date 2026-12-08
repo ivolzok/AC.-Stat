@@ -39,8 +39,8 @@ internal sealed class CreateContestHandler : IRequestHandler<CreateContestComman
     {
         await CheckManagerAsync(request.UserId, request.GroupId, ct);
         
-        var name = request.Name.Trim();
-        var description = request.Description.Trim();
+        var name = request.Name?.Trim();
+        var description = request.Description?.Trim();
 
         ContestCommandValidation.ValidateDetails(
             name, description, request.StartsAt, request.EndsAt);

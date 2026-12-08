@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using Backend.Domain.Entities.Pools;
 
 namespace Backend.Api.DTOs.Pools;
 
@@ -8,7 +9,6 @@ public sealed class PoolDataRequest : IValidatableObject
     public string Name { get; init; } = null!;
 
     [Required(AllowEmptyStrings = true, ErrorMessage = "Описание пулла должно быть указано")]
-    [StringLength(1000, ErrorMessage = "Максимальная длина 1000 символов")]
     public string Description { get; init; } = null!;
 
     [Required(ErrorMessage = "Необходимо указать теги")]
@@ -20,9 +20,13 @@ public sealed class PoolDataRequest : IValidatableObject
 
     public IEnumerable<ValidationResult> Validate(ValidationContext validationContext)
     {
-        if (Name is not null && Name.Trim().Length > 100)
+        if (Name is not null && Name.Trim().Length > Pool.MaxNameLength)
             yield return new ValidationResult(
-                "Максимальная длина 100 символов", new[] { nameof(Name) });
+                $"Максимальная длина {Pool.MaxNameLength} символов", new[] { nameof(Name) });
+        
+        if (Description is not null && Description.Trim().Length > Pool.MaxDescriptionLength)
+            yield return new ValidationResult(
+                $"Максимальная длина {Pool.MaxDescriptionLength} символов", new[] { nameof(Description) });
 
         if (TagsId is not null)
         {

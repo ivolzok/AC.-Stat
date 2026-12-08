@@ -18,17 +18,18 @@ internal sealed class UpdateProfileHandler : IRequestHandler<UpdateProfileComman
 
     public async Task Handle(UpdateProfileCommand request, CancellationToken ct)
     {
-        UserCommandValidation.ValidateProfile(request.Name, request.Organization);
-
+        var name = request.Name?.Trim();
+        var organization = request.Organization?.Trim();
+        
+        UserCommandValidation.ValidateProfile(name, organization);
         var status = UserCommandValidation.ParseStatus(request.Status);
 
         var user = await _userRepository.GetByIdAsync(request.CurrentUserId, ct);
-
         if (user is null)
             throw new RequestException(RequestError.Unauthorized, "Требуется авторизация");
 
-        user.ChangeName(request.Name);
-        user.ChangeOrganization(request.Organization);
+        user.ChangeName(name);
+        user.ChangeOrganization(organization);
         user.ChangeStatus(status);
 
         await _unitOfWork.SaveChangesAsync(ct);

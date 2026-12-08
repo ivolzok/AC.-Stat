@@ -53,15 +53,15 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
     {
         await CheckTeacherAsync(request.UserId, ct);
         
-        Validate(request.Link, request.Rate, request.TagsId);
+        var link =  request.Link?.Trim();
+        Validate(link, request.Rate, request.TagsId);
         
-        if (!_problemLinkService.TryParse(request.Link, out var platform, out var platformProblemId))
+        if (!_problemLinkService.TryParse(link, out var platform, out var platformProblemId))
             throw new RequestException(RequestError.Validation, "Некорректная ссылка");
 
         await CheckTagsAsync(request.TagsId, ct);
 
         var problem = await _problemRepository.GetByPlatformIdAsync(platform, platformProblemId, ct);
-
         if (problem is null)
         {
             problem = await CreateProblemAsync(request, platform, platformProblemId, ct);
@@ -95,7 +95,7 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
         CancellationToken ct)
     {
         var parser = _parserFactory.GetParser(platform);
-        var parsedProblem = await parser.Parse(request.Link, ct);
+        var parsedProblem = await parser.Parse(request.Link.Trim(), ct);
 
         if (parsedProblem.Id != platformProblemId)
             throw new InvalidOperationException("Parser returned an unexpected problem id");
@@ -117,7 +117,6 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
     private async Task CheckTagsAsync(IReadOnlyList<int> tagsId, CancellationToken ct)
     {
         var allTagsExist = await _tagRepository.AllTagsExistAsync(tagsId, ct);
-
         if (!allTagsExist)
             throw new RequestException(RequestError.Validation, "Тег не найден");
     }
@@ -132,7 +131,6 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
     private async Task CheckTeacherAsync(int userId, CancellationToken ct)
     {
         var isTeacher = await _userRepository.IsTeacherAsync(userId, ct);
-
         if (!isTeacher)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к задачам");
     }

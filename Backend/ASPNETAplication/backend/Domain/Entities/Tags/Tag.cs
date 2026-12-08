@@ -14,6 +14,7 @@ internal class Tag
         if (string.IsNullOrWhiteSpace(name))
             throw new ArgumentException("Tag name cannot be empty");
 
+        name = name.Trim();
         if (name.Length > MaxNameLength)
             throw new ArgumentException("Tag name is too long");
 

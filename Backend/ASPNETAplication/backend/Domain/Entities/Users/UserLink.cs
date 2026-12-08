@@ -25,7 +25,7 @@ internal class UserLink
         
         UserId = userId;
         Platform = platform;
-        AccountLink = accountLink;
+        AccountLink = accountLink.Trim();
     }
 
     internal void ChangeAccountLink(string newAccountLink)
@@ -36,7 +36,7 @@ internal class UserLink
         if (AccountLink == newAccountLink)
             return;
 
-        AccountLink = newAccountLink;
+        AccountLink = newAccountLink.Trim();
         LastSubmissionId = 0;
     }
     

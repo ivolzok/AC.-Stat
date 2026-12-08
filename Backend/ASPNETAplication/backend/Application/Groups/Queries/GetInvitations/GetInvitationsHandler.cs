@@ -29,12 +29,10 @@ internal sealed class GetInvitationsHandler : IRequestHandler<GetInvitationsQuer
     public async Task<IReadOnlyList<InvitationDto>> Handle(GetInvitationsQuery request, CancellationToken ct)
     {
         var groupExists = await _groupRepository.ExistsAsync(request.GroupId, ct);
-
         if (!groupExists)
             throw new RequestException(RequestError.NotFound, "Группа не найдена");
 
         var member = await _memberRepository.GetAsync(request.UserId, request.GroupId, ct);
-
         if (member is null || member.Role != GroupRoleType.Manager)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для просмотра инвайт-ссылки");
 

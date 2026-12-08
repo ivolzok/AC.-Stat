@@ -25,18 +25,18 @@ internal sealed class UpdateGroupHandler : IRequestHandler<UpdateGroupCommand>
     public async Task Handle(UpdateGroupCommand request, CancellationToken ct)
     {
         var group = await _groupRepository.GetByIdAsync(request.GroupId, ct);
-
         if (group is null)
             throw new RequestException(RequestError.NotFound, "Группа не найдена");
 
         var member = await _memberRepository.GetAsync(request.UserId, request.GroupId, ct);
-
         if (member is null || member.Role != GroupRoleType.Manager)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для редактирования группы");
 
-        GroupCommandValidation.ValidateDetails(request.Name, request.Description);
+        var name = request.Name?.Trim();
+        var description = request.Description?.Trim();
+        GroupCommandValidation.ValidateDetails(name, description);
 
-        group.UpdateDetails(request.Name, request.Description);
+        group.UpdateDetails(name, description);
 
         await _unitOfWork.SaveChangesAsync(ct);
     }

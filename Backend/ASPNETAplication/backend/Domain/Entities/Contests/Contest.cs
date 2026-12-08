@@ -41,13 +41,13 @@ internal class Contest
             throw new ArgumentException("Contest name cannot be empty");
 
         name = name.Trim();
-
         if (name.Length > MaxNameLength)
             throw new ArgumentException("Contest name is too long");
 
         if (description == null)
             throw new ArgumentException("Contest description cannot be null");
 
+        description = description.Trim();
         if (description.Length > MaxDescriptionLength)
             throw new ArgumentException("Contest description is too long");
 

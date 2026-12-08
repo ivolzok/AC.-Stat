@@ -30,7 +30,7 @@ public sealed class AuthController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> Register([FromBody] RegisterRequest request, CancellationToken ct)
     {
-        var command = new RegisterCommand(request.Email, request.Password);
+        var command = new RegisterCommand(request.Email.Trim(), request.Password);
 
         await _sender.Send(command, ct);
 
@@ -46,13 +46,13 @@ public sealed class AuthController : ControllerBase
         [FromBody] SendConfirmationCodeRequest request,
         CancellationToken ct)
     {
-        var command = new SendConfirmationCodeCommand(request.Email);
+        var command = new SendConfirmationCodeCommand(request.Email.Trim());
 
         await _sender.Send(command, ct);
 
         return Ok(new
         {
-            message = $"Код подтверждения отправлен на {request.Email}"
+            message = $"Код подтверждения отправлен на {request.Email.Trim()}"
         });
     }
 
@@ -63,7 +63,7 @@ public sealed class AuthController : ControllerBase
         CancellationToken ct)
     {
         var command = new ConfirmRegistrationCommand(
-            request.Email,
+            request.Email.Trim(),
             request.Password,
             request.Code!.Value);
 
@@ -79,7 +79,7 @@ public sealed class AuthController : ControllerBase
     [AllowAnonymous]
     public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken ct)
     {
-        var command = new LoginCommand(request.Email, request.Password);
+        var command = new LoginCommand(request.Email.Trim(), request.Password);
 
         var response = await _sender.Send(command, ct);
 
@@ -114,9 +114,9 @@ public sealed class AuthController : ControllerBase
     {
         var command = new UpdateProfileCommand(
             User.GetCurrentUserId(),
-            request.Name,
-            request.Organization,
-            request.Status);
+            request.Name.Trim(),
+            request.Organization.Trim(),
+            request.Status.Trim());
 
         await _sender.Send(command, ct);
 
@@ -143,8 +143,8 @@ public sealed class AuthController : ControllerBase
     {
         var command = new UpdateTestingAccountCommand(
             User.GetCurrentUserId(),
-            request.Platform,
-            request.Link);
+            request.Platform.Trim(),
+            request.Link.Trim());
 
         await _sender.Send(command, ct);
 

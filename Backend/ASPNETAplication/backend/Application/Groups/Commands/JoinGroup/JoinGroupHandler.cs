@@ -31,21 +31,18 @@ internal sealed class JoinGroupHandler : IRequestHandler<JoinGroupCommand>
 
     public async Task Handle(JoinGroupCommand request, CancellationToken ct)
     {
-        if (!_linkService.TryGetToken(request.Link, out var token))
+        if (!_linkService.TryGetToken(request.Link?.Trim(), out var token))
             throw new RequestException(RequestError.Validation, "Некорректная инвайт-ссылка");
 
         var invitation = await _invitationRepository.GetByTokenAsync(token, ct);
-
         if (invitation is null)
             throw new RequestException(RequestError.NotFound, "Инвайт-ссылка не найдена");
 
         var groupExists = await _groupRepository.ExistsAsync(invitation.GroupId, ct);
-
         if (!groupExists)
             throw new RequestException(RequestError.NotFound, "Группа не найдена");
 
         var memberExists = await _memberRepository.ExistsAsync(request.UserId, invitation.GroupId, ct);
-
         if (memberExists)
             throw new RequestException(RequestError.Conflict, "Вы уже состоите в этой группе");
 

@@ -28,17 +28,14 @@ internal sealed class DeleteInvitationHandler : IRequestHandler<DeleteInvitation
     public async Task Handle(DeleteInvitationCommand request, CancellationToken ct)
     {
         var groupExists = await _groupRepository.ExistsAsync(request.GroupId, ct);
-
         if (!groupExists)
             throw new RequestException(RequestError.NotFound, "Группа не найдена");
 
         var member = await _memberRepository.GetAsync(request.UserId, request.GroupId, ct);
-
         if (member is null || member.Role != GroupRoleType.Manager)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для удаления инвайт-ссылки");
 
         var invitation = await _invitationRepository.GetByIdAsync(request.GroupId, request.InviteId, ct);
-
         if (invitation is null)
             throw new RequestException(RequestError.NotFound, "Инвайт ссылка не найдена");
 

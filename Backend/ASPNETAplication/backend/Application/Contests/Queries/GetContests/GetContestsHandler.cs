@@ -25,12 +25,10 @@ internal sealed class GetContestsHandler : IRequestHandler<GetContestsQuery, IRe
     public async Task<IReadOnlyList<ContestDto>> Handle(GetContestsQuery request, CancellationToken ct)
     {
         var groupExists = await _groupRepository.ExistsAsync(request.GroupId, ct);
-
         if (!groupExists)
             throw new RequestException(RequestError.NotFound, "Группа не найдена");
 
         var memberExists = await _memberRepository.ExistsAsync(request.UserId, request.GroupId, ct);
-
         if (!memberExists)
             throw new RequestException(RequestError.Forbidden, "Нет доступа к этой группе");
 

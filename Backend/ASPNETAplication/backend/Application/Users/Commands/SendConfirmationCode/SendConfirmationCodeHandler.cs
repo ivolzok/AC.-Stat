@@ -31,7 +31,6 @@ internal sealed class SendConfirmationCodeHandler : IRequestHandler<SendConfirma
         var email = UserCommandValidation.NormalizeEmail(request.Email);
 
         var registration = await _registrationRepository.GetByEmailAsync(email, ct);
-
         if (registration is null || registration.IsExpired())
             throw new RequestException(RequestError.NotFound, "Незавершённая регистрация не найдена");
 

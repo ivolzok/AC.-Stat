@@ -17,7 +17,6 @@ internal sealed class GetTagHandler : IRequestHandler<GetTagQuery, TagDto>
     public async Task<TagDto> Handle(GetTagQuery request, CancellationToken ct)
     {
         var tag = await _tagRepository.GetByIdAsync(request.TagId, ct);
-
         if (tag is null)
             throw new RequestException(RequestError.NotFound, "Тэг не найден");
 

@@ -38,7 +38,6 @@ internal sealed class UpdateMyProblemHandler : IRequestHandler<UpdateMyProblemCo
         ProblemCommandValidation.ValidateTags(request.TagsId, requireAtLeastOne: false);
 
         var myProblem = await _myProblemRepository.GetByIdAsync(request.UserId, request.MyProblemId, ct);
-
         if (myProblem is null)
             throw new RequestException(RequestError.NotFound, "Задача не найдена в вашем архиве");
 
@@ -46,9 +45,19 @@ internal sealed class UpdateMyProblemHandler : IRequestHandler<UpdateMyProblemCo
         
         myProblem.UpdateRate(request.Rate);
 
+        await UpdateTags(request.TagsId, myProblem, ct);
+
+        await _unitOfWork.SaveChangesAsync(ct);
+    }
+
+    private async Task UpdateTags(
+        IReadOnlyList<int> tagsId, 
+        MyProblem myProblem, 
+        CancellationToken ct)
+    {
         var currentTags = await _tagToMyProblemRepository.GetByMyProblemIdAsync(myProblem.Id, ct);
         var currentTagIds = currentTags.Select(tag => tag.TagId).ToHashSet();
-        var newTagIds = request.TagsId.ToHashSet();
+        var newTagIds = tagsId.ToHashSet();
 
         foreach (var tag in currentTags)
         {
@@ -61,14 +70,11 @@ internal sealed class UpdateMyProblemHandler : IRequestHandler<UpdateMyProblemCo
             if (!currentTagIds.Contains(tagId))
                 _tagToMyProblemRepository.Add(new TagToMyProblem(tagId, myProblem.Id), ct);
         }
-
-        await _unitOfWork.SaveChangesAsync(ct);
     }
     
     private async Task CheckTagsAsync(IReadOnlyList<int> tagsId, CancellationToken ct)
     {
         var allTagsExist = await _tagRepository.AllTagsExistAsync(tagsId, ct);
-
         if (!allTagsExist)
             throw new RequestException(RequestError.Validation, "Тег не найден");
     }
@@ -76,7 +82,6 @@ internal sealed class UpdateMyProblemHandler : IRequestHandler<UpdateMyProblemCo
     private async Task CheckTeacherAsync(int userId, CancellationToken ct)
     {
         var isTeacher = await _userRepository.IsTeacherAsync(userId, ct);
-
         if (!isTeacher)
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к задачам");
     }

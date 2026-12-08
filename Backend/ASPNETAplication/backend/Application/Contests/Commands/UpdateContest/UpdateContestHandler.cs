@@ -43,8 +43,8 @@ internal sealed class UpdateContestHandler : IRequestHandler<UpdateContestComman
         if (contest is null)
             throw new RequestException(RequestError.NotFound, "Контест не найден");
         
-        var name = request.Name.Trim();
-        var description = request.Description.Trim();
+        var name = request.Name?.Trim();
+        var description = request.Description?.Trim();
         ContestCommandValidation.ValidateDetails(
             name, description, request.StartsAt, request.EndsAt);
         

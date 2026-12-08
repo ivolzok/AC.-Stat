@@ -31,12 +31,10 @@ internal sealed class UpdateTestingAccountHandler : IRequestHandler<UpdateTestin
         UserCommandValidation.ValidateAccountLink(platform, link);
 
         var user = await _userRepository.GetByIdAsync(request.CurrentUserId, ct);
-
         if (user is null)
             throw new RequestException(RequestError.Unauthorized, "Требуется авторизация");
 
         var userLink = await _userLinkRepository.GetAsync(request.CurrentUserId, platform, ct);
-
         if (userLink is null)
         {
             userLink = new UserLink(request.CurrentUserId, platform, link);
