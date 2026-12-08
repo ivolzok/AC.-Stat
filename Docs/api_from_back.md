@@ -2491,18 +2491,123 @@
   "problems": 
   [
       {
-          "problem": {
-              "id": 1,
-              "name": "Задача о рюкзаке",
-              "link": "https://timus.ru/abc_problem",
-              "site": "timus",
-              "statement": "какое-то условие с сайта"
-          },
-          "rate": 344,
-          "tags": ["обратный корень", "дейкстра"],
-          "points": 10
-      }
+      "id": 15,
+      "letter": "A",
+      "problem": {
+        "id": 1,
+        "name": "Задача о рюкзаке",
+        "link": "https://timus.ru/abc_problem",
+        "site": "timus"
+      },
+      "rate": 344,
+      "tags": ["обратный корень", "дейкстра"],
+      "points": 10
+    }
   ]
+}
+```
+
+## GET    /api/v1/groups/{groupId}/contests/{contestId}/problems/{contestProblemId} - детали задачи из контеста
+
+401 Unauthorized
+```json
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+403 Forbidden Текущий пользователь не состоит в группе.
+```json
+{
+  "title": "Нет доступа к этой группе",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Нет доступа к этой группе"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+403 Forbidden Текущий пользователь является студентом группы, а контест ещё не начался.
+```json
+{
+  "title": "Контест ещё не начался",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Контест ещё не начался"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+404 Not Found
+```json
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+404 Not Found
+```json
+{
+  "title": "Контест не найден",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Контест не найден"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+404 Not Found
+```json
+{
+  "title": "Задача не найдена в контесте",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Задача не найдена в контесте"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+200 OK
+```json
+{
+  "id": 15,
+  "letter": "A",
+  "problem": {
+    "id": 1,
+    "name": "Задача о рюкзаке",
+    "link": "https://timus.ru/abc_problem",
+    "site": "timus",
+    "statement": "Тут написано условие задачи"
+  },
+  "rate": 344,
+  "tags": ["обратный корень", "дейкстра"],
+  "points": 10
 }
 ```
 

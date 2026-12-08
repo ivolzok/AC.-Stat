@@ -235,6 +235,8 @@
 
 ## GET    /api/v1/groups/{groupId}/contests/{contestId} — детали контеста
 
+## GET    /api/v1/groups/{groupId}/contests/{contestId}/problems/{contestProblemId} - детали задачи из контеста
+
 ## PUT    /api/v1/groups/{groupId}/contests/{contestId} — редактировать контест (имя, даты, описание. Редактировать пулл, задачи и оценку нельзя)
 
 ```json
