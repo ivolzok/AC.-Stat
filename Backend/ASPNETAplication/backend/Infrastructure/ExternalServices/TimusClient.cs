@@ -2,8 +2,8 @@
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
-using Backend.Domain.Interfaces;
-using Backend.Domain.Dto;
+using Backend.Application.Interfaces.Parsers;
+using Backend.Application.ServicesDTOs;
 using Backend.Domain.Enums;
 
 namespace Backend.Infrastructure.ExternalServices;

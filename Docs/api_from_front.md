@@ -17,15 +17,23 @@
 
 ## POST /api/v1/auth/register/confirmation — Отправить код подтверждения на почту
 
+```json
+{
+    "email": "example@gmail.com"
+}
+```
+
 ## POST /api/v1/auth/register/confirmation-code — Ввести код подтверждения с почты
 
 ```json
 {
+    "email": "example@gmail.com",
+    "password": "qwerty123",
     "code": 6554378
 }
 ```
 
-## POST /api/v1/auth/login — вход (возвращает JWT токен)
+## POST /api/v1/auth/login — вход (возвращает JWT токен) Frontend сохраняет токен в SessionStorage
 
 ```json
 { 
@@ -34,7 +42,7 @@
 }
 ```
 
-## POST /api/v1/auth/logout — выход (Тело не нужно, отправляем JWT Token в заголовке) 
+## POST /api/v1/auth/logout — выход (Тело не нужно, отправляем JWT Token в заголовке) Frontend удаляет токен из SessionStorage
 
 ## PUT  /api/v1/auth/me — обновить основную страницу профиля
 
@@ -130,8 +138,6 @@
 
 # Задачи (системные, оцененные)
 
-> Парсера условия пока не будет, просто сслка на ориг сайт
-
 ## GET    /api/v1/problems — поиск задач
 
 ## GET    /api/v1/problems/{problemId} — детали задачи 
@@ -141,7 +147,7 @@
 ```json
 {
     "link": "www.timus.ru/abc_problem",
-    "tags": ["обратный корень", "дейкстра", "bfs"],
+    "tagsId": [1, 12, 25],
     "rate": 344
 }
 ```
@@ -154,7 +160,7 @@
 
 ```json
 {
-    "tags": ["обратный корень", "bfs"],
+    "tagsId": [1, 12],
     "rate": 666
 }
 ```
@@ -163,85 +169,37 @@
 
 # Пуллы задач
 
-## GET    /api/v1/pools/active — список моих активных пуллов
+## GET    /api/v1/pools — список моих пуллов
 
-## GET    /api/v1/pools/archive — список моих архивных пуллов
-
-## POST   /api/v1/pools/active — создать пулл 
+## POST   /api/v1/pools — создать пулл 
 
 ```json
 {
     "pool": {
         "name": "Подготовка к олимпиаде",
         "description": "Мои лучшие задачи",
-        "tags": ["dp", "graphs"],
-        "myProblems": [
-            {
-              "id": 2,
-              "problem": {
-                  "id": 2,
-                  "name": "A+B",
-                  "site": "timus"
-              },
-              "rate": 101,
-              "tags": ["математика"]
-            },
-            {
-              "id": 3,
-              "problem": {
-                  "id": 3,
-                  "name": "A+B",
-                  "site": "acmp"
-              },
-              "rate": 1000,
-              "tags": ["математика"]
-            }
-        ]
+        "tagsId": [2, 55],
+        "myProblemsId": [1, 3, 5]
     }
 }
 ```
 
-## GET    /api/v1/pools/active/{poolId} — информация о активном пулле (задачи, описание)
+## GET    /api/v1/pools/{poolId} — информация о пулле (задачи, описание)
 
-## GET    /api/v1/pools/archive/{poolId} — информация о архивном пулле (задачи, описание)
-
-## PUT    /api/v1/pools/active/{poolId} — редактировать активный пулл 
+## PUT    /api/v1/pools/{poolId} — редактировать пулл 
 
 ```json
 {
     "pool": {
         "name": "Подготовка к олимпиаде",
         "description": "Мои лучшие задачи",
-        "tags": ["dp", "graphs"],
-        "myProblems": [
-            {
-              "id": 2,
-              "problem": {
-                  "id": 2,
-                  "name": "A+B",
-                  "site": "timus"
-              },
-              "rate": 101,
-              "tags": ["математика"]
-            },
-            {
-              "id": 3,
-              "problem": {
-                  "id": 3,
-                  "name": "A+B",
-                  "site": "acmp"
-              },
-              "rate": 1000,
-              "tags": ["математика"]
-            }
-        ]
+        "tagsId": [3, 4],
+        "myProblemsId": [1, 2, 3]
     }
 }
 ```
 
-## DELETE /api/v1/pools/active/{poolId} — удалить пулл (фактически → в архив)
-
-## POST   /api/v1/pools/archive/{poolId} — вернуть из архива
+## DELETE /api/v1/pools/{poolId} — удалить пулл
 
 # Контесты
 
@@ -250,7 +208,7 @@
 ## GET    /api/v1/groups/{groupId}/contests — список контестов группы
 
 ## POST   /api/v1/groups/{groupId}/contests — создать контест
-Здесь мы вибараем пулл и оцениваем задачи из пулла. В массиве poolProblems у нас есть список задач с проставленными баллами (id - id задачи, которая лежит в пулле, points - стоимость)
+Здесь мы вибараем пулл и оцениваем задачи из пулла. В массиве problems у нас есть список задач с проставленными баллами (id - id задачи, которая лежит в пулле, points - стоимость)
 
 
 ```json
@@ -259,21 +217,25 @@
     "description": "Для пары 1",
     "startsAt": "2026-11-07T14:30:00Z",
     "endsAt": "2026-11-09T14:30:00Z",
-    "poolId": 7,
-    "poolProblems":[
+    "pool": {
+        "id": 7,
+        "problems": [
             {
-              "id":52,
-              "points": 2
+                "myProblemId": 52,
+                "points": 2
             },
             {
-              "id": 42,
-              "points": 10
+                "myProblemId": 42,
+                "points": 10
             }
-    ]
+        ]
+    }
 }
 ```
 
 ## GET    /api/v1/groups/{groupId}/contests/{contestId} — детали контеста
+
+## GET    /api/v1/groups/{groupId}/contests/{contestId}/problems/{contestProblemId} - детали задачи из контеста
 
 ## PUT    /api/v1/groups/{groupId}/contests/{contestId} — редактировать контест (имя, даты, описание. Редактировать пулл, задачи и оценку нельзя)
 
@@ -291,3 +253,5 @@
 # Тэги
 
 ## GET    /api/v1/tags — список системных тэгов
+
+## GET    /api/v1/tags/{id} - тэг по id

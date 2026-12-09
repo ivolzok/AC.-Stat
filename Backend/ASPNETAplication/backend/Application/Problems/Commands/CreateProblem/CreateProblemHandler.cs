@@ -1,0 +1,137 @@
+using Backend.Application.Exceptions;
+using Backend.Application.Interfaces.Parsers;
+using Backend.Application.Interfaces.Repositories;
+using Backend.Application.Interfaces.Repositories.Problems;
+using Backend.Application.Interfaces.Repositories.Tags;
+using Backend.Application.Interfaces.Repositories.Users;
+using Backend.Application.Interfaces.Services;
+using Backend.Application.Services;
+using Backend.Domain.Entities.Problems;
+using Backend.Domain.Enums;
+using MediatR;
+
+namespace Backend.Application.Problems.Commands.CreateProblem;
+
+internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemCommand>
+{
+    private readonly IUserRepository _userRepository;
+    private readonly IProblemRepository _problemRepository;
+    private readonly IMyProblemRepository _myProblemRepository;
+    private readonly ITagRepository _tagRepository;
+    private readonly ITagToProblemRepository _tagToProblemRepository;
+    private readonly ITagToMyProblemRepository _tagToMyProblemRepository;
+    private readonly IProblemLinkService _problemLinkService;
+    private readonly IProblemRateService _problemRateService;
+    private readonly IProblemStatementParserFactory _parserFactory;
+    private readonly IUnitOfWork _unitOfWork;
+
+    public CreateProblemHandler(
+        IUserRepository userRepository,
+        IProblemRepository problemRepository,
+        IMyProblemRepository myProblemRepository,
+        ITagRepository tagRepository,
+        ITagToProblemRepository tagToProblemRepository,
+        ITagToMyProblemRepository tagToMyProblemRepository,
+        IProblemLinkService problemLinkService,
+        IProblemRateService problemRateService,
+        IProblemStatementParserFactory parserFactory,
+        IUnitOfWork unitOfWork)
+    {
+        _userRepository = userRepository;
+        _problemRepository = problemRepository;
+        _myProblemRepository = myProblemRepository;
+        _tagRepository = tagRepository;
+        _tagToProblemRepository = tagToProblemRepository;
+        _tagToMyProblemRepository = tagToMyProblemRepository;
+        _problemLinkService = problemLinkService;
+        _problemRateService = problemRateService;
+        _parserFactory = parserFactory;
+        _unitOfWork = unitOfWork;
+    }
+
+    public async Task Handle(CreateProblemCommand request, CancellationToken ct)
+    {
+        await CheckTeacherAsync(request.UserId, ct);
+        
+        var link =  request.Link?.Trim();
+        Validate(link, request.Rate, request.TagsId);
+        
+        if (!_problemLinkService.TryParse(link, out var platform, out var platformProblemId))
+            throw new RequestException(RequestError.Validation, "Некорректная ссылка");
+
+        await CheckTagsAsync(request.TagsId, ct);
+
+        var problem = await _problemRepository.GetByPlatformIdAsync(platform, platformProblemId, ct);
+        if (problem is null)
+        {
+            problem = await CreateProblemAsync(request, platform, platformProblemId, ct);
+        }
+        else
+        {
+            var exists = await _myProblemRepository.ExistsAsync(request.UserId, problem.Id, ct);
+            if (exists)
+                throw new RequestException(RequestError.Conflict, "Вы уже добавили эту задачу в свой архив");
+        }
+
+        CreateMyProblem(request, problem, ct);
+
+        await _unitOfWork.SaveChangesAsync(ct);
+    }
+
+    private void CreateMyProblem(CreateProblemCommand request, Problem problem, CancellationToken ct)
+    {
+        var myProblem = new MyProblem(request.UserId, problem, request.Rate);
+
+        _myProblemRepository.Add(myProblem, ct);
+
+        foreach (var tagId in request.TagsId)
+            _tagToMyProblemRepository.Add(new TagToMyProblem(tagId, myProblem), ct);
+    }
+
+    private async Task<Problem> CreateProblemAsync(
+        CreateProblemCommand request, 
+        PlatformType platform, 
+        int platformProblemId,
+        CancellationToken ct)
+    {
+        var parser = _parserFactory.GetParser(platform);
+        var parsedProblem = await parser.Parse(request.Link.Trim(), ct);
+
+        if (parsedProblem.Id != platformProblemId)
+            throw new InvalidOperationException("Parser returned an unexpected problem id");
+
+        var rate = _problemRateService.CalculateRate(platform, parsedProblem.Difficulty);
+        var statement = ProblemStatementSerializer.Serialize(parsedProblem.Statement);
+
+        var problem = new Problem(platformProblemId, platform, parsedProblem.Name,
+                                  parsedProblem.Url, statement, rate);
+
+        _problemRepository.Add(problem, ct);
+
+        foreach (var tagId in request.TagsId)
+            _tagToProblemRepository.Add(new TagToProblem(tagId, problem), ct);
+        
+        return problem;
+    }
+
+    private async Task CheckTagsAsync(IReadOnlyList<int> tagsId, CancellationToken ct)
+    {
+        var allTagsExist = await _tagRepository.AllTagsExistAsync(tagsId, ct);
+        if (!allTagsExist)
+            throw new RequestException(RequestError.Validation, "Тег не найден");
+    }
+
+    private static void Validate(string link, int rate, IReadOnlyList<int> tagsId)
+    {
+        ProblemCommandValidation.ValidateLink(link);
+        ProblemCommandValidation.ValidateRate(rate);
+        ProblemCommandValidation.ValidateTags(tagsId, requireAtLeastOne: true);
+    }
+    
+    private async Task CheckTeacherAsync(int userId, CancellationToken ct)
+    {
+        var isTeacher = await _userRepository.IsTeacherAsync(userId, ct);
+        if (!isTeacher)
+            throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к задачам");
+    }
+}
