@@ -54,6 +54,6 @@ internal class ContestConfiguration : IEntityTypeConfiguration<Contest>
         builder.HasOne<Group>()
             .WithMany()
             .HasForeignKey(x => x.GroupId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

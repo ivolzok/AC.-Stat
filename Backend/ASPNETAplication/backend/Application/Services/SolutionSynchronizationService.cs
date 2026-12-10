@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using Backend.Application.Interfaces.Parsers;
 using Backend.Application.Interfaces.Repositories;
 using Backend.Application.Interfaces.Repositories.Solutions;
@@ -55,8 +56,10 @@ internal sealed class SolutionSynchronizationService
     {
         var client = _platformClientFactory.GetPlatformClient(platform);
         var lastSubmissionId = userLink.LastSubmissionId;
+        
+        var submissionsUrl = GetSubmissionsUrl(userLink.AccountLink, platform);
         var submissions = await client.GetSubmissionsAsync(
-            userLink.AccountLink, lastSubmissionId, ct);
+            submissionsUrl, lastSubmissionId, ct);
 
         ct.ThrowIfCancellationRequested();
 
@@ -126,5 +129,26 @@ internal sealed class SolutionSynchronizationService
                     "Duplicate or previously processed submission returned by platform client");
             }
         }
+    }
+    
+    private static string GetSubmissionsUrl(string accountUrl, PlatformType platform)
+    {
+        var match = Regex.Match(accountUrl, @"[?&]id=(\d+)(?:&|$)");
+
+        if (!match.Success)
+            throw new InvalidOperationException("Invalid account URL");
+
+        var id = match.Groups[1].Value;
+
+        return platform switch
+        {
+            PlatformType.Timus =>
+                $"https://acm.timus.ru/status.aspx?author={id}",
+
+            PlatformType.Acmp =>
+                $"https://acmp.ru/index.asp?main=status&id_mem={id}",
+
+            _ => throw new ArgumentOutOfRangeException(nameof(platform))
+        };
     }
 }

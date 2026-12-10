@@ -32,11 +32,12 @@ internal class UserLink
     {
         if (string.IsNullOrWhiteSpace(newAccountLink))
             throw new ArgumentException("Account link must be specified");
-
+        
+        newAccountLink= newAccountLink.Trim();
         if (AccountLink == newAccountLink)
             return;
 
-        AccountLink = newAccountLink.Trim();
+        AccountLink = newAccountLink;
         LastSubmissionId = 0;
     }
     

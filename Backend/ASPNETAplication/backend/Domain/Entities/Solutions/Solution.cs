@@ -49,7 +49,7 @@ internal class Solution
 
         ValidateSubmission(status, submissionTime);
 
-        Attempts++;
+        Attempts = checked(Attempts + 1);
 
         if (status == SolutionStatusType.Success)
         {

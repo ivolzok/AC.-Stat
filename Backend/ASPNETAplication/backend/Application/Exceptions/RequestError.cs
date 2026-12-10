@@ -8,5 +8,6 @@ internal enum RequestError
     NotFound,
     Conflict,
     Gone,
-    TooManyRequests
+    TooManyRequests,
+    ServiceUnavailable
 }
