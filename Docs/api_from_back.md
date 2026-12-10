@@ -1408,21 +1408,21 @@
           "contestProblemId": 1,
           "status": "success",
           "attempts": 1,
-          "solvedAfterContest": false
+          "solvedAtContest": false
         },
         {
           "contestId": 1,
           "contestProblemId": 2,
           "status": "success",
           "attempts": 3,
-          "solvedAfterContest": false
+          "solvedAtContest": false
         },
         {
           "contestId": 2,
           "contestProblemId": 3,
           "status": "success",
           "attempts": 1,
-          "solvedAfterContest": false
+          "solvedAtContest": false
         }
       ]
     },
@@ -1435,21 +1435,21 @@
           "contestProblemId": 1,
           "status": "success",
           "attempts": 2,
-          "solvedAfterContest": false
+          "solvedAtContest": false
         },
         {
           "contestId": 2,
           "contestProblemId": 3,
           "status": "success",
           "attempts": 1,
-          "solvedAfterContest": false
+          "solvedAtContest": false
         },
         {
           "contestId": 2,
           "contestProblemId": 4,
-          "status": "failed",
+          "status": "failure",
           "attempts": 1,
-          "solvedAfterContest": false
+          "solvedAtContest": false
         }
       ]
     }
