@@ -45,7 +45,9 @@ internal sealed class SendConfirmationCodeHandler : IRequestHandler<SendConfirma
 
             throw new RequestException(
                 RequestError.TooManyRequests,
-                $"Повторная отправка кода доступна через {seconds} секунд");
+                $"Повторная отправка кода доступна через {seconds} секунд",
+                title: "Слишком частая отправка кода подтверждения",
+                retryAfterSeconds: seconds);
         }
 
         var code = _confirmationCodeService.GenerateCode();

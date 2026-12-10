@@ -76,7 +76,7 @@ internal sealed class UpdateMyProblemHandler : IRequestHandler<UpdateMyProblemCo
     {
         var allTagsExist = await _tagRepository.AllTagsExistAsync(tagsId, ct);
         if (!allTagsExist)
-            throw new RequestException(RequestError.Validation, "Тег не найден");
+            throw new RequestException(RequestError.Validation, "Тег не найден", field: "tagsId");
     }
     
     private async Task CheckTeacherAsync(int userId, CancellationToken ct)

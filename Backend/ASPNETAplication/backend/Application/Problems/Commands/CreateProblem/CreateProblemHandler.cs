@@ -57,7 +57,7 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
         Validate(link, request.Rate, request.TagsId);
         
         if (!_problemLinkService.TryParse(link, out var platform, out var platformProblemId))
-            throw new RequestException(RequestError.Validation, "Некорректная ссылка");
+            throw new RequestException(RequestError.Validation, "Некорректная ссылка", field: "link");
 
         await CheckTagsAsync(request.TagsId, ct);
 
@@ -118,7 +118,7 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
     {
         var allTagsExist = await _tagRepository.AllTagsExistAsync(tagsId, ct);
         if (!allTagsExist)
-            throw new RequestException(RequestError.Validation, "Тег не найден");
+            throw new RequestException(RequestError.Validation, "Тег не найден", field: "tagsId");
     }
 
     private static void Validate(string link, int rate, IReadOnlyList<int> tagsId)
