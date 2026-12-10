@@ -13,6 +13,9 @@ internal interface IUserLinkRepository
     Task<IReadOnlyList<UserLink>> GetByUserIdAsync(
         int userId,
         CancellationToken ct);
+    
+    Task<IReadOnlyList<UserLink>> GetAllAsync(
+        CancellationToken ct);
 
     void Add(
         UserLink userLink,
