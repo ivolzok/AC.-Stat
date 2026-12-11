@@ -25,6 +25,7 @@ using Backend.Application.Interfaces.Services;
 using Backend.Infrastructure.Services;
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
+using Backend.Domain.Enums;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -98,7 +99,9 @@ static void AddServices(IServiceCollection services, IConfiguration configuratio
 
     services.AddSingleton<IProblemLinkService, ProblemLinkService>();
     services.AddSingleton<IProblemRateService, ProblemRateService>();
+    
     AddProblemParsers(services);
+    AddPlatformClients(services);
 }
 
 static void AddProblemParsers(IServiceCollection services)
@@ -118,6 +121,34 @@ static void AddProblemParsers(IServiceCollection services)
         });
 
     services.AddTransient<IProblemStatementParserFactory, ProblemStatementParserFactory>();
+}
+
+static void AddPlatformClients(IServiceCollection services)
+{
+    const string clientName = "PlatformSubmissions";
+
+    services.AddHttpClient(clientName, client =>
+            client.Timeout = TimeSpan.FromSeconds(30))
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AllowAutoRedirect = false,
+            UseCookies = false
+        });
+
+    services.AddKeyedTransient<IPlatformClient>(
+        PlatformType.Timus.ToString(), (provider, _) =>
+            new TimusClient(provider
+                .GetRequiredService<IHttpClientFactory>()
+                .CreateClient(clientName)));
+
+    services.AddKeyedTransient<IPlatformClient>(
+        PlatformType.Acmp.ToString(), (provider, _) =>
+            new AcmpClient(provider
+                .GetRequiredService<IHttpClientFactory>()
+                .CreateClient(clientName)));
+
+    services.AddTransient<IPlatformClientFactory>(provider =>
+        new PlatformClientFactory((IKeyedServiceProvider)provider));
 }
 
 static void AddConfirmationCodeService(IServiceCollection services, IConfiguration configuration)

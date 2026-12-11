@@ -48,9 +48,18 @@ internal sealed class TimusProblemParser : IProblemStatementParser
     }
 
     private static int GetId(Uri uri)
-    {
-        return int.Parse(HttpUtility.ParseQueryString(uri.Query)["num"]!);
-    }
+{
+    var query = HttpUtility.ParseQueryString(uri.Query);
+    var space = query["space"];
+
+    if (space is not null && space != "1")
+        throw LoadFailed();
+
+    if (!int.TryParse(query["num"], out var id) || id <= 0)
+        throw LoadFailed();
+
+    return id;
+}
 
     private static string GetName(IHtmlDocument document)
     {

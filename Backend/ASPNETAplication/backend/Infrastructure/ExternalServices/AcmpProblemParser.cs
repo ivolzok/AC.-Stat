@@ -49,7 +49,17 @@ internal sealed class AcmpProblemParser : IProblemStatementParser
 
     private static int GetId(Uri uri)
     {
-        return int.Parse(HttpUtility.ParseQueryString(uri.Query)["id_task"]!);
+        var query = HttpUtility.ParseQueryString(uri.Query);
+
+        if (uri.AbsolutePath is not ("/index.asp" or "/") ||
+            query["main"] != "task" ||
+            query["id_problem"] is not null)
+            throw LoadFailed();
+
+        if (!int.TryParse(query["id_task"], out var id) || id <= 0)
+            throw LoadFailed();
+
+        return id;
     }
 
     private static IElement FindRoot(IHtmlDocument document)
