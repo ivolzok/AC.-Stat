@@ -1,5 +1,7 @@
 using Backend.Api.DTOs.Users;
 using Backend.Api.Extensions;
+using Backend.Application.Exceptions;
+using System.Threading.RateLimiting;
 using Backend.Application.Users.Commands.ConfirmRegistration;
 using Backend.Application.Users.Commands.Login;
 using Backend.Application.Users.Commands.Register;
@@ -20,10 +22,14 @@ namespace Backend.Api.Controllers.Users;
 public sealed class AuthController : ControllerBase
 {
     private readonly ISender _sender;
+    private readonly PartitionedRateLimiter<string> _confirmationCodeRateLimiter;
 
-    public AuthController(ISender sender)
+    public AuthController(
+        ISender sender,
+        PartitionedRateLimiter<string> confirmationCodeRateLimiter)
     {
         _sender = sender;
+        _confirmationCodeRateLimiter = confirmationCodeRateLimiter;
     }
 
     [HttpPost("register")]
@@ -62,8 +68,25 @@ public sealed class AuthController : ControllerBase
         [FromBody] ConfirmRegistrationRequest request,
         CancellationToken ct)
     {
+        var email = request.Email.Trim().ToLowerInvariant();
+        ct.ThrowIfCancellationRequested();
+
+        using var lease = _confirmationCodeRateLimiter.AttemptAcquire(email);
+        if (!lease.IsAcquired)
+        {
+            var seconds = lease.TryGetMetadata(MetadataName.RetryAfter, out var retryAfter)
+                ? Math.Max(1, (int)Math.Ceiling(retryAfter.TotalSeconds))
+                : 60;
+
+            throw new RequestException(
+                RequestError.TooManyRequests,
+                $"Повторите проверку кода через {seconds} сек.",
+                title: "Слишком частая проверка кода подтверждения",
+                retryAfterSeconds: seconds);
+        }
+
         var command = new ConfirmRegistrationCommand(
-            request.Email.Trim(),
+            email,
             request.Password,
             request.Code!.Value);
 

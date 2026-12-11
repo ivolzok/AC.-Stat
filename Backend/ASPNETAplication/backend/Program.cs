@@ -20,6 +20,7 @@ using Backend.Infrastructure.Repositories.Contests;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 using Backend.Application.Interfaces.Services;
 using Backend.Infrastructure.Services;
 using System.Globalization;
@@ -33,6 +34,7 @@ AddDatabase(builder.Services, builder.Configuration);
 AddRepositories(builder.Services);
 AddServices(builder.Services, builder.Configuration);
 AddJwtAuthentication(builder.Services, builder.Configuration);
+AddRateLimiting(builder.Services);
 AddControllers(builder.Services);
 
 var app = builder.Build();
@@ -114,6 +116,7 @@ static void AddProblemParsers(IServiceCollection services)
         {
             AllowAutoRedirect = false
         });
+
     services.AddTransient<IProblemStatementParserFactory, ProblemStatementParserFactory>();
 }
 
@@ -266,6 +269,21 @@ static void AddJwtAuthentication(IServiceCollection services, IConfiguration con
         });
 
     services.AddAuthorization();
+}
+
+static void AddRateLimiting(IServiceCollection services)
+{
+    services.AddSingleton<PartitionedRateLimiter<string>>(provider =>
+        PartitionedRateLimiter.Create<string, string>(email =>
+            RateLimitPartition.GetFixedWindowLimiter(email, _ =>
+                new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 5,
+                    Window = TimeSpan.FromSeconds(60),
+                    QueueLimit = 0,
+                    QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
+                    AutoReplenishment = true
+                })));
 }
 
 static void AddControllers(IServiceCollection services)
