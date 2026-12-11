@@ -1,4 +1,6 @@
 using Backend.Api.Errors;
+using Backend.Application.Interfaces.Parsers;
+using Backend.Infrastructure.ExternalServices;
 using Backend.Application.Interfaces.Repositories;
 using Backend.Application.Interfaces.Repositories.Users;
 using Backend.Application.Interfaces.Repositories.Solutions;
@@ -15,75 +17,288 @@ using Backend.Infrastructure.Repositories.Tags;
 using Backend.Infrastructure.Repositories.Problems;
 using Backend.Infrastructure.Repositories.Pools;
 using Backend.Infrastructure.Repositories.Contests;
-using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
+using Backend.Application.Interfaces.Services;
+using Backend.Infrastructure.Services;
+using System.Globalization;
+using System.IdentityModel.Tokens.Jwt;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.IdentityModel.Tokens;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
-
-builder.Services.AddScoped<IUnitOfWork, UnitOfWork>();
-
-builder.Services.AddScoped<IUserRepository, UserRepository>();
-builder.Services.AddScoped<IUserLinkRepository, UserLinkRepository>();
-builder.Services.AddScoped<IPendingRegistrationRepository, PendingRegistrationRepository>();
-builder.Services.AddScoped<ISolutionRepository, SolutionRepository>();
-builder.Services.AddScoped<IGroupMemberRepository, GroupMemberRepository>();
-builder.Services.AddScoped<IGroupRepository, GroupRepository>();
-builder.Services.AddScoped<IInvitationRepository, InvitationRepository>();
-builder.Services.AddScoped<ITagRepository, TagRepository>();
-builder.Services.AddScoped<IMyProblemRepository, MyProblemRepository>();
-builder.Services.AddScoped<IProblemRepository, ProblemRepository>();
-builder.Services.AddScoped<ITagToMyProblemRepository, TagToMyProblemRepository>();
-builder.Services.AddScoped<ITagToProblemRepository, TagToProblemRepository>();
-builder.Services.AddScoped<IMyProblemToPoolRepository, MyProblemToPoolRepository>();
-builder.Services.AddScoped<IPoolRepository, PoolRepository>();
-builder.Services.AddScoped<ITagToPoolRepository, TagToPoolRepository>();
-builder.Services.AddScoped<IContestProblemRepository, ContestProblemRepository>();
-builder.Services.AddScoped<IContestRepository, ContestRepository>();
-
-builder.Services.AddControllers()
-    .AddJsonOptions(options =>
-    {
-        options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
-        options.AllowInputFormatterExceptionMessages = false;
-    })
-    .ConfigureApiBehaviorOptions(options =>
-    {
-        options.SuppressMapClientErrors = true;
-        options.InvalidModelStateResponseFactory = context =>
-            new JsonResult(ApiErrorFactory.FromModelState(context))
-            {
-                StatusCode = StatusCodes.Status400BadRequest
-            };
-    });
+AddDatabase(builder.Services, builder.Configuration);
+AddRepositories(builder.Services);
+AddServices(builder.Services, builder.Configuration);
+AddJwtAuthentication(builder.Services, builder.Configuration);
+AddControllers(builder.Services);
 
 var app = builder.Build();
 
-app.UseExceptionHandler(new ExceptionHandlerOptions
-{
-    ExceptionHandler = Backend.Api.Errors.ExceptionHandler.HandleAsync,
-    AllowStatusCode404Response = true
-});
-
-app.UseStatusCodePages(async context =>
-{
-    var httpContext = context.HttpContext;
-    var error = ApiErrorFactory.FromStatusCode(httpContext.Response.StatusCode);
-    await httpContext.Response.WriteAsJsonAsync(error, httpContext.RequestAborted);
-});
-
-// 2. Middleware для маршрутизации (обязательно до MapControllers)
+UseErrorHandling(app);
 app.UseRouting();
-
-// 3. Middleware для авторизации (если нужна)
-// app.UseAuthorization();
-
-// 4. Маппинг контроллеров на эндпоинты
+app.UseAuthentication();
+app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
 
+static void AddDatabase(IServiceCollection services, IConfiguration configuration)
+{
+    services.AddDbContext<AppDbContext>(options =>
+        options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
+
+    services.AddScoped<IUnitOfWork, UnitOfWork>();
+}
+
+static void AddRepositories(IServiceCollection services)
+{
+    // Authentication & Users
+    services.AddScoped<IUserRepository, UserRepository>();
+    services.AddScoped<IUserLinkRepository, UserLinkRepository>();
+    services.AddScoped<IPendingRegistrationRepository, PendingRegistrationRepository>();
+
+    // Groups & Members
+    services.AddScoped<IGroupMemberRepository, GroupMemberRepository>();
+    services.AddScoped<IGroupRepository, GroupRepository>();
+    services.AddScoped<IInvitationRepository, InvitationRepository>();
+
+    // Problems & MyProblems
+    services.AddScoped<IMyProblemRepository, MyProblemRepository>();
+    services.AddScoped<IProblemRepository, ProblemRepository>();
+    services.AddScoped<ITagToMyProblemRepository, TagToMyProblemRepository>();
+    services.AddScoped<ITagToProblemRepository, TagToProblemRepository>();
+
+    // Tags
+    services.AddScoped<ITagRepository, TagRepository>();
+
+    // Pools
+    services.AddScoped<IMyProblemToPoolRepository, MyProblemToPoolRepository>();
+    services.AddScoped<IPoolRepository, PoolRepository>();
+    services.AddScoped<ITagToPoolRepository, TagToPoolRepository>();
+
+    // Contests
+    services.AddScoped<IContestProblemRepository, ContestProblemRepository>();
+    services.AddScoped<IContestRepository, ContestRepository>();
+
+    // Solutions & Results
+    services.AddScoped<ISolutionRepository, SolutionRepository>();
+}
+
+static void AddServices(IServiceCollection services, IConfiguration configuration)
+{
+    services.AddSingleton<IPasswordHasher, PasswordHasher>();
+    AddConfirmationCodeService(services, configuration);
+    AddEmailService(services, configuration);
+    AddInvitationLinkService(services, configuration);
+
+    services.AddSingleton<IProblemLinkService, ProblemLinkService>();
+    services.AddSingleton<IProblemRateService, ProblemRateService>();
+    AddProblemParsers(services);
+}
+
+static void AddProblemParsers(IServiceCollection services)
+{
+    services.AddHttpClient<TimusProblemParser>(client =>
+        client.Timeout = TimeSpan.FromSeconds(30))
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AllowAutoRedirect = false
+        });
+
+    services.AddHttpClient<AcmpProblemParser>(client =>
+        client.Timeout = TimeSpan.FromSeconds(30))
+        .ConfigurePrimaryHttpMessageHandler(() => new HttpClientHandler
+        {
+            AllowAutoRedirect = false
+        });
+    services.AddTransient<IProblemStatementParserFactory, ProblemStatementParserFactory>();
+}
+
+static void AddConfirmationCodeService(IServiceCollection services, IConfiguration configuration)
+{
+    var confirmationCodeSecret = configuration["ConfirmationCode:Secret"];
+    if (string.IsNullOrWhiteSpace(confirmationCodeSecret))
+        throw new InvalidOperationException("ConfirmationCode:Secret is not configured.");
+
+    byte[] confirmationCodeKey;
+    try
+    {
+        confirmationCodeKey = Convert.FromBase64String(confirmationCodeSecret);
+    }
+    catch (FormatException ex)
+    {
+        throw new InvalidOperationException("ConfirmationCode:Secret must be a valid Base64 string.", ex);
+    }
+
+    if (confirmationCodeKey.Length < 32)
+        throw new InvalidOperationException("ConfirmationCode:Secret must contain at least 32 bytes after Base64 decoding.");
+
+    services.AddSingleton<IConfirmationCodeService>(
+        new ConfirmationCodeService(confirmationCodeKey));
+}
+
+static void AddEmailService(IServiceCollection services, IConfiguration configuration)
+{
+    var section = configuration.GetSection("Email");
+    var host = section["Host"];
+    var username = section["Username"];
+    var password = section["Password"];
+    var senderEmail = section["SenderEmail"];
+    var senderName = section["SenderName"] ?? "AC Stats";
+
+    if (string.IsNullOrWhiteSpace(host))
+        throw new InvalidOperationException("Email:Host is not configured.");
+
+    if (!int.TryParse(section["Port"], out var port) || port < 1 || port > 65535)
+        throw new InvalidOperationException("Email:Port must be between 1 and 65535.");
+
+    if (string.IsNullOrWhiteSpace(username))
+        throw new InvalidOperationException("Email:Username is not configured.");
+
+    if (string.IsNullOrWhiteSpace(password))
+        throw new InvalidOperationException("Email:Password is not configured.");
+
+    if (string.IsNullOrWhiteSpace(senderEmail) ||
+        !MimeKit.MailboxAddress.TryParse(senderEmail, out _))
+        throw new InvalidOperationException("Email:SenderEmail must be a valid email address.");
+
+    if (!bool.TryParse(section["UseSslOnConnect"], out var useSslOnConnect))
+        throw new InvalidOperationException("Email:UseSslOnConnect must be true or false.");
+
+    var settings = new EmailSettings
+    {
+        Host = host,
+        Port = port,
+        Username = username,
+        Password = password,
+        SenderEmail = senderEmail,
+        SenderName = senderName,
+        UseSslOnConnect = useSslOnConnect
+    };
+
+    services.AddSingleton(settings);
+    services.AddSingleton<IEmailService, EmailService>();
+}
+
+static void AddInvitationLinkService(IServiceCollection services, IConfiguration configuration)
+{
+    var address = configuration["Frontend:Address"];
+
+    if (string.IsNullOrWhiteSpace(address))
+        throw new InvalidOperationException("Frontend:Address is not configured.");
+
+    services.AddSingleton<IInvitationLinkService>(
+        new InvitationLinkService(address));
+}
+
+static void AddJwtAuthentication(IServiceCollection services, IConfiguration configuration)
+{
+    var secret = configuration["Jwt:Secret"];
+    if (string.IsNullOrWhiteSpace(secret))
+        throw new InvalidOperationException("Jwt:Secret is not configured.");
+
+    byte[] key;
+    try
+    {
+        key = Convert.FromBase64String(secret);
+    }
+    catch (FormatException ex)
+    {
+        throw new InvalidOperationException("Jwt:Secret must be a valid Base64 string.", ex);
+    }
+
+    if (key.Length < 32)
+        throw new InvalidOperationException("Jwt:Secret must contain at least 32 bytes after Base64 decoding.");
+
+    var issuer = configuration["Jwt:Issuer"];
+    if (string.IsNullOrWhiteSpace(issuer))
+        throw new InvalidOperationException("Jwt:Issuer is not configured.");
+
+    var audience = configuration["Jwt:Audience"];
+    if (string.IsNullOrWhiteSpace(audience))
+        throw new InvalidOperationException("Jwt:Audience is not configured.");
+
+    if (!int.TryParse(configuration["Jwt:LifetimeHours"], NumberStyles.None,
+            CultureInfo.InvariantCulture, out var lifetimeHours) || lifetimeHours <= 0)
+        throw new InvalidOperationException("Jwt:LifetimeHours must be a positive integer.");
+
+    services.AddSingleton<IJwtTokenService>(
+        new JwtTokenService(key, issuer, audience, lifetimeHours));
+
+    services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+        .AddJwtBearer(options =>
+        {
+            options.MapInboundClaims = false;
+            options.IncludeErrorDetails = false;
+
+            options.TokenValidationParameters = new TokenValidationParameters
+            {
+                ValidateIssuer = true,
+                ValidIssuer = issuer,
+                ValidateAudience = true,
+                ValidAudience = audience,
+                ValidateIssuerSigningKey = true,
+                IssuerSigningKey = new SymmetricSecurityKey(key),
+                ValidateLifetime = true,
+                RequireExpirationTime = true,
+                RequireSignedTokens = true,
+                ValidAlgorithms = new[] { SecurityAlgorithms.HmacSha256 },
+                ClockSkew = TimeSpan.Zero
+            };
+
+            options.Events = new JwtBearerEvents
+            {
+                OnTokenValidated = context =>
+                {
+                    var subject = context.Principal?.FindFirst(JwtRegisteredClaimNames.Sub)?.Value;
+                    if (!int.TryParse(subject, NumberStyles.None, CultureInfo.InvariantCulture,
+                            out var userId) || userId <= 0)
+                    {
+                        context.Fail("Invalid subject claim.");
+                    }
+
+                    return Task.CompletedTask;
+                }
+            };
+        });
+
+    services.AddAuthorization();
+}
+
+static void AddControllers(IServiceCollection services)
+{
+    services.AddControllers()
+        .AddJsonOptions(options =>
+        {
+            options.JsonSerializerOptions.PropertyNamingPolicy = JsonNamingPolicy.CamelCase;
+            options.AllowInputFormatterExceptionMessages = false;
+        })
+        .ConfigureApiBehaviorOptions(options =>
+        {
+            options.SuppressMapClientErrors = true;
+            options.InvalidModelStateResponseFactory = context =>
+                new JsonResult(ApiErrorFactory.FromModelState(context))
+                {
+                    StatusCode = StatusCodes.Status400BadRequest
+                };
+        });
+}
+
+static void UseErrorHandling(WebApplication app)
+{
+    app.UseExceptionHandler(new ExceptionHandlerOptions
+    {
+        ExceptionHandler = Backend.Api.Errors.ExceptionHandler.HandleAsync,
+        AllowStatusCode404Response = true
+    });
+
+    app.UseStatusCodePages(async context =>
+    {
+        var httpContext = context.HttpContext;
+        var error = ApiErrorFactory.FromStatusCode(httpContext.Response.StatusCode);
+        await httpContext.Response.WriteAsJsonAsync(error, httpContext.RequestAborted);
+    });
+}

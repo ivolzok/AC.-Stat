@@ -6,6 +6,7 @@ using Backend.Application.Interfaces.Repositories.Tags;
 using Backend.Application.Interfaces.Repositories.Users;
 using Backend.Application.Interfaces.Services;
 using Backend.Application.Services;
+using Backend.Application.ServicesDTOs;
 using Backend.Domain.Entities.Problems;
 using Backend.Domain.Enums;
 using MediatR;
@@ -56,7 +57,7 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
         var link =  request.Link?.Trim();
         Validate(link, request.Rate, request.TagsId);
         
-        if (!_problemLinkService.TryParse(link, out var platform, out var platformProblemId))
+        if (link is null || !_problemLinkService.TryParse(link, out var platform, out var platformProblemId))
             throw new RequestException(RequestError.Validation, "Некорректная ссылка", field: "link");
 
         await CheckTagsAsync(request.TagsId, ct);
@@ -64,7 +65,7 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
         var problem = await _problemRepository.GetByPlatformIdAsync(platform, platformProblemId, ct);
         if (problem is null)
         {
-            problem = await CreateProblemAsync(request, platform, platformProblemId, ct);
+            problem = await CreateProblemAsync(request, link, platform, platformProblemId, ct);
         }
         else
         {
@@ -89,16 +90,13 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
     }
 
     private async Task<Problem> CreateProblemAsync(
-        CreateProblemCommand request, 
+        CreateProblemCommand request,
+        string link,
         PlatformType platform, 
         int platformProblemId,
         CancellationToken ct)
     {
-        var parser = _parserFactory.GetParser(platform);
-        var parsedProblem = await parser.Parse(request.Link.Trim(), ct);
-
-        if (parsedProblem.Id != platformProblemId)
-            throw new InvalidOperationException("Parser returned an unexpected problem id");
+        var parsedProblem = await ParseProblemAsync(link, platform, platformProblemId, ct);
 
         var rate = _problemRateService.CalculateRate(platform, parsedProblem.Difficulty);
         var statement = ProblemStatementSerializer.Serialize(parsedProblem.Statement);
@@ -113,6 +111,72 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
         
         return problem;
     }
+
+    private async Task<ProblemDto> ParseProblemAsync(
+        string link,
+        PlatformType platform,
+        int platformProblemId,
+        CancellationToken ct)
+    {
+        var parser = _parserFactory.GetParser(platform);
+        ProblemDto parsedProblem;
+        try
+        {
+            parsedProblem = await parser.Parse(link, ct);
+        }
+        catch (HttpRequestException)
+        {
+            ct.ThrowIfCancellationRequested();
+            throw ProblemLoadFailed();
+        }
+        catch (IOException)
+        {
+            ct.ThrowIfCancellationRequested();
+            throw ProblemLoadFailed();
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw ProblemLoadFailed();
+        }
+
+        ct.ThrowIfCancellationRequested();
+
+        if (ProblemInvalid(parsedProblem, platformProblemId, link))
+            throw ProblemLoadFailed();
+
+        return parsedProblem;
+    }
+
+    private static bool ProblemInvalid(ProblemDto parsedProblem, int platformProblemId, string link)
+        => parsedProblem is null ||
+           parsedProblem.Id != platformProblemId ||
+           string.IsNullOrWhiteSpace(parsedProblem.Name) ||
+           parsedProblem.Name.Length > Problem.MaxNameLength ||
+           string.IsNullOrWhiteSpace(parsedProblem.Url) ||
+           parsedProblem.Url.Length > Problem.MaxLinkLength ||
+           !string.Equals(parsedProblem.Url, link, StringComparison.Ordinal) ||
+           !IsValidStatement(parsedProblem.Statement);
+
+
+    private static bool IsValidStatement(ProblemStatement? statement)
+    {
+        return statement is not null &&
+            !string.IsNullOrWhiteSpace(statement.Statement) &&
+            statement.TimeLimit is not null &&
+            statement.MemoryLimit is not null &&
+            statement.Input is not null &&
+            statement.Output is not null &&
+            statement.ExampleExplanation is not null &&
+            statement.Notes is not null &&
+            statement.Examples is not null &&
+            statement.Examples.All(example => example is not null &&
+                example.Input is not null && example.Output is not null);
+    }
+
+    private static RequestException ProblemLoadFailed() => new(
+        RequestError.ServiceUnavailable,
+        "Не удалось загрузить задачу. Проверьте ссылку или попробуйте позже",
+        title: "Не удалось загрузить задачу");
 
     private async Task CheckTagsAsync(IReadOnlyList<int> tagsId, CancellationToken ct)
     {
