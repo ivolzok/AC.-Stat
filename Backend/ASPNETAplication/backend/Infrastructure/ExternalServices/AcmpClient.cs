@@ -1,98 +1,169 @@
 ﻿using System.Globalization;
+using System.Text;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
+using Backend.Application.Exceptions;
 using Backend.Application.Interfaces.Parsers;
 using Backend.Application.ServicesDTOs;
 using Backend.Domain.Enums;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace Backend.Infrastructure.ExternalServices;
 
-internal class AcmpClient : IPlatformClient
+internal sealed class AcmpClient : IPlatformClient
 {
     private readonly HttpClient _httpClient;
-    private static readonly HtmlParser Parser = new();
-    private const string DateFormat = "dd.MM.yyyy HH:mm:ss";
     private const string Url = "https://acmp.ru/";
+    private const string DateFormat = "dd.MM.yyyy H:mm:ss";
+    private static readonly TimeZoneInfo SubmissionTimeZone =
+        TimeZoneInfo.FindSystemTimeZoneById("Europe/Moscow");
+
+    static AcmpClient()
+    {
+        Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
+    }
 
     internal AcmpClient(HttpClient httpClient)
     {
-        _httpClient =  httpClient;
-    }
-    
-    public async Task<IReadOnlyList<SubmissionDto>> GetSubmissionsAsync(string accountUrl, int lastCheckedSubmissionId, CancellationToken ct)
-    {
-        try
-        {
-            var result = await GetSubmissions(accountUrl, lastCheckedSubmissionId, ct);
-            return result;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (HttpRequestException ex)
-        {
-        }
-        catch { }
-        
-        return Array.Empty<SubmissionDto>();
+        _httpClient = httpClient;
     }
 
-    private async Task<List<SubmissionDto>> GetSubmissions(string accountUrl, int lastCheckedSubmissionId, CancellationToken ct)
+    public async Task<IReadOnlyList<SubmissionDto>> GetSubmissionsAsync(
+        string accountUrl, int lastCheckedSubmissionId, CancellationToken ct)
     {
+        var currentUrl = BuildStatusUrl(accountUrl);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
         var result = new List<SubmissionDto>();
-        var active = true;
-        var currentUrl = accountUrl;
-        while (currentUrl != null && active && !ct.IsCancellationRequested)
+        var parser = new HtmlParser();
+        int? previousId = null;
+
+        while (currentUrl is not null)
         {
-            var response = await _httpClient.GetStringAsync(currentUrl, ct);
-            var document = await Parser.ParseDocumentAsync(response);
-            var submissions = document.QuerySelectorAll("table.main.refresh tr.gray, table.main.refresh tr.white");
-            foreach (var submission in submissions)
-            {
-                if (!TryCreateSubmissionDto(submission, out var dto)) continue;
-                if (dto.SubmissionId == lastCheckedSubmissionId)
-                {
-                    active = false;
-                    break;
-                }
-                result.Add(dto);
-            }
-            currentUrl = GetNextPageLink(document);
+            ct.ThrowIfCancellationRequested();
+            if (!visited.Add(currentUrl)) throw Unavailable();
+
+            string html;
+            try { html = await _httpClient.GetStringAsync(currentUrl, ct); }
+            catch (HttpRequestException) { throw Unavailable(); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
+
+            var document = await parser.ParseDocumentAsync(html, ct);
+            var table = document.QuerySelector("table.main.refresh") ?? throw Unavailable();
+            var rows = table.QuerySelectorAll("tr.gray, tr.white");
+
+            if (FillResultWithRowsUntilLastChecked(result, rows, lastCheckedSubmissionId, ref previousId, ct))
+                return result;
+
+            currentUrl = GetNextPageLink(document, currentUrl);
+            if (rows.Length == 0 && currentUrl is not null) throw Unavailable();
         }
+
+        ct.ThrowIfCancellationRequested();
+        if (lastCheckedSubmissionId != 0) throw Unavailable();
         return result;
     }
 
-    private static string? GetNextPageLink(IHtmlDocument document)
+    private static bool FillResultWithRowsUntilLastChecked(
+        List<SubmissionDto> result, IHtmlCollection<IElement> rows,
+        int lastCheckedSubmissionId, ref int? previousId, CancellationToken ct)
+    {
+        foreach (var row in rows)
+        {
+            ct.ThrowIfCancellationRequested();
+            var fields = row.QuerySelectorAll("td");
+            if (fields.Length == 0 || !int.TryParse(fields[0].TextContent, out var id) || id <= 0)
+                throw Unavailable();
+            if (previousId is int previous && id >= previous) throw Unavailable();
+            previousId = id;
+            if (id == lastCheckedSubmissionId) return true;
+
+            if (fields.Length < 6) continue;
+            var verdict = fields[5].TextContent.Trim().ToLowerInvariant();
+            if (IsPending(verdict))
+            {
+                result.Clear();
+                continue;
+            }
+
+            if (string.IsNullOrEmpty(verdict) ||
+                !TryGetDate(fields[1].TextContent, out var date) ||
+                !TryGetProblemId(fields[3], out var problemId))
+                continue;
+
+            var status = verdict == "accepted"
+                ? SolutionStatusType.Success
+                : SolutionStatusType.Failure;
+
+            result.Add(new SubmissionDto(id, date, problemId, status));
+        }
+
+        return false;
+    }
+
+    private static string BuildStatusUrl(string accountUrl)
+    {
+        if (!Uri.TryCreate(accountUrl, UriKind.Absolute, out var uri) ||
+            !QueryHelpers.ParseQuery(uri.Query).TryGetValue("id", out var values) ||
+            values.Count != 1 || !int.TryParse(values[0], out var id) || id <= 0)
+            throw Unavailable();
+
+        return FormattableString.Invariant($"{Url}index.asp?main=status&id_mem={id}");
+    }
+
+    private static string? GetNextPageLink(IHtmlDocument document, string currentUrl)
     {
         var href = document.QuerySelectorAll("td[align='right'] a")
             .Select(x => x.GetAttribute("href"))
-            .FirstOrDefault(x => !string.IsNullOrEmpty(x) && x.Contains("page=", StringComparison.Ordinal));
-        
-        return (href == null) ? null : Url + href;
+            .FirstOrDefault(x => !string.IsNullOrEmpty(x) &&
+                x.Contains("page=", StringComparison.Ordinal));
+
+        if (href is null) return null;
+        if (!Uri.TryCreate(new Uri(currentUrl), href, out var uri) ||
+            uri.Scheme != "https" || uri.Host != new Uri(Url).Host ||
+            !uri.IsDefaultPort || uri.UserInfo.Length != 0)
+            throw Unavailable();
+
+        return uri.AbsoluteUri;
     }
 
-    private static bool TryCreateSubmissionDto(IElement httpSubmissionElement, out SubmissionDto submissionDto)
+    private static bool IsPending(string verdict) => verdict is
+        "waiting" or "queued" or "queue" or "compiling" or "running" or "testing" or
+        "judging" or "pending" or "in queue" or "waiting for judging";
+
+    private static bool TryGetDate(string text, out DateTime date)
     {
-        submissionDto = default;
-        
-        var fields = httpSubmissionElement.QuerySelectorAll("td");
-        if (fields.Length < 6) return false;
-        
-        if (!int.TryParse(fields[0].TextContent, out var id)) return false;
-        
-        if (!DateTime.TryParseExact(fields[1].TextContent, DateFormat, 
-                CultureInfo.InvariantCulture, DateTimeStyles.None, out var date)) return false;
-        
-        if (!int.TryParse(fields[3].TextContent.TrimStart('0'), out var problemId)) return false;
-        // на сайте проблемы дополняются до 4 символов нулями слева и id в url задачи может не совпадать с ее номером
-        
-        var status = fields[5].TextContent.Equals("Accepted", StringComparison.OrdinalIgnoreCase)
-            ? SolutionStatusType.Success
-            : SolutionStatusType.Failure;
-        
-        submissionDto = new SubmissionDto(id, date, problemId, status);
+        date = default;
+        if (!DateTime.TryParseExact(text, DateFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var localDate))
+            return false;
+
+        if (SubmissionTimeZone.IsInvalidTime(localDate)) return false;
+        date = TimeZoneInfo.ConvertTimeToUtc(localDate, SubmissionTimeZone);
         return true;
     }
+
+    private static bool TryGetProblemId(IElement field, out int id)
+    {
+        id = -1;
+
+        var href = field.QuerySelector("a")?.GetAttribute("href");
+        if (string.IsNullOrEmpty(href)) return false;
+
+        var queryParams = href[(href.IndexOf('?') + 1)..].Split('&');
+        if (!queryParams.Contains("main=task") ||
+            queryParams.Any(p => p.StartsWith("id_problem=", StringComparison.Ordinal)))
+            return false;
+
+        var stringId = queryParams
+            .FirstOrDefault(p => p.StartsWith("id_task=", StringComparison.Ordinal))
+            ?.Replace("id_task=", "");
+
+        return !string.IsNullOrEmpty(stringId) &&
+               int.TryParse(stringId, out id) && id > 0;
+    }
+
+
+    private static RequestException Unavailable() =>
+        new(RequestError.ServiceUnavailable, "Не удалось загрузить посылки Acmp.");
 }

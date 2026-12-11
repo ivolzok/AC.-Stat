@@ -2,140 +2,169 @@
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
+using Backend.Application.Exceptions;
 using Backend.Application.Interfaces.Parsers;
 using Backend.Application.ServicesDTOs;
 using Backend.Domain.Enums;
+using Microsoft.AspNetCore.WebUtilities;
 
 namespace Backend.Infrastructure.ExternalServices;
 
-internal class TimusClient : IPlatformClient
+internal sealed class TimusClient : IPlatformClient
 {
     private readonly HttpClient _httpClient;
-    private static readonly HtmlParser Parser = new();
-    private const string DateFormat = "HH:mm:ss d MMM yyyy";
     private const string Url = "https://acm.timus.ru/";
+    private const string DateFormat = "HH:mm:ss d MMM yyyy";
+    private static readonly TimeZoneInfo SubmissionTimeZone =
+        TimeZoneInfo.FindSystemTimeZoneById("Asia/Yekaterinburg");
 
     internal TimusClient(HttpClient httpClient)
     {
-        _httpClient =  httpClient;
-    }
-    
-    public async Task<IReadOnlyList<SubmissionDto>> GetSubmissionsAsync(string accountUrl, int lastCheckedSubmissionId, CancellationToken ct)
-    {
-        try
-        {
-            var result = await GetSubmissions(accountUrl, lastCheckedSubmissionId, ct);
-            return result;
-        }
-        catch (OperationCanceledException) when (ct.IsCancellationRequested)
-        {
-            throw;
-        }
-        catch (HttpRequestException ex)
-        {
-        }
-        catch { }
-        
-        return Array.Empty<SubmissionDto>();
+        _httpClient = httpClient;
     }
 
-    private async Task<List<SubmissionDto>> GetSubmissions(string accountUrl, int lastCheckedSubmissionId, CancellationToken ct)
+    public async Task<IReadOnlyList<SubmissionDto>> GetSubmissionsAsync(
+        string accountUrl, int lastCheckedSubmissionId, CancellationToken ct)
     {
+        var currentUrl = BuildStatusUrl(accountUrl);
+        var visited = new HashSet<string>(StringComparer.Ordinal);
         var result = new List<SubmissionDto>();
-        var active = true;
-        var currentUrl = accountUrl;
-        while (currentUrl != null && active && !ct.IsCancellationRequested)
+        var parser = new HtmlParser();
+        int? previousId = null;
+
+        while (currentUrl is not null)
         {
-            var response = await _httpClient.GetStringAsync(currentUrl, ct);
-            var document = await Parser.ParseDocumentAsync(response);
-            var submissions = document.QuerySelectorAll("table.status tr.even, table.status tr.odd");
-            foreach (var submission in submissions)
-            {
-                if (!TryCreateSubmissionDto(submission, out var dto)) continue;
-                if (dto.SubmissionId == lastCheckedSubmissionId)
-                {
-                    active = false;
-                    break;
-                }
-                result.Add(dto);
-            }
-            currentUrl = GetNextPageLink(document);
+            ct.ThrowIfCancellationRequested();
+            if (!visited.Add(currentUrl)) throw Unavailable();
+
+            string html;
+            try { html = await _httpClient.GetStringAsync(currentUrl, ct); }
+            catch (HttpRequestException) { throw Unavailable(); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
+
+            var document = await parser.ParseDocumentAsync(html, ct);
+            var table = document.QuerySelector("table.status") ?? throw Unavailable();
+            var rows = table.QuerySelectorAll("tr.even, tr.odd");
+
+            if (FillResultWithRowsUntilLastChecked(result, rows, lastCheckedSubmissionId, ref previousId, ct))
+                return result;
+
+            currentUrl = GetNextPageLink(document, currentUrl);
+            if (rows.Length == 0 && currentUrl is not null) throw Unavailable();
         }
+
+        ct.ThrowIfCancellationRequested();
+        if (lastCheckedSubmissionId != 0) throw Unavailable();
         return result;
     }
 
-    private static string? GetNextPageLink(IHtmlDocument document)
+    private static bool FillResultWithRowsUntilLastChecked(
+        List<SubmissionDto> result, IHtmlCollection<IElement> rows,
+        int lastCheckedSubmissionId, ref int? previousId, CancellationToken ct)
+    {
+        foreach (var row in rows)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (!int.TryParse(row.QuerySelector("td.id")?.TextContent, out var id) || id <= 0)
+                throw Unavailable();
+            if (previousId is int previous && id >= previous) throw Unavailable();
+            
+            previousId = id;
+            if (id == lastCheckedSubmissionId) return true;
+
+            var verdict = row.QuerySelector("td[class^='verdict']")?.TextContent.Trim()
+                .ToLowerInvariant() ?? string.Empty;
+            if (IsPending(verdict))
+            {
+                result.Clear();
+                continue;
+            }
+
+            if (string.IsNullOrEmpty(verdict) ||
+                !TryGetDate(row, out var date) ||
+                !TryGetProblemId(row, out var problemId))
+                continue;
+
+            var status = verdict == "accepted"
+                ? SolutionStatusType.Success
+                : SolutionStatusType.Failure;
+
+            result.Add(new SubmissionDto(id, date, problemId, status));
+        }
+
+        return false;
+    }
+
+    private static string BuildStatusUrl(string accountUrl)
+    {
+        if (!Uri.TryCreate(accountUrl, UriKind.Absolute, out var uri) ||
+            !QueryHelpers.ParseQuery(uri.Query).TryGetValue("id", out var values) ||
+            values.Count != 1 || !int.TryParse(values[0], out var id) || id <= 0)
+            throw Unavailable();
+
+        return FormattableString.Invariant($"{Url}status.aspx?author={id}");
+    }
+
+    private static string? GetNextPageLink(IHtmlDocument document, string currentUrl)
     {
         var href = document.QuerySelectorAll("td.footer_right a")
             .Select(x => x.GetAttribute("href"))
-            .FirstOrDefault(x => !string.IsNullOrEmpty(x) && x.Contains("from=", StringComparison.Ordinal));
-        
-        return (href == null) ? null : Url + href;
+            .FirstOrDefault(x => !string.IsNullOrEmpty(x) &&
+                x.Contains("from=", StringComparison.Ordinal));
+
+        if (href is null) return null;
+        if (!Uri.TryCreate(new Uri(currentUrl), href, out var uri) ||
+            uri.Scheme != "https" || uri.Host != new Uri(Url).Host ||
+            !uri.IsDefaultPort || uri.UserInfo.Length != 0)
+            throw Unavailable();
+
+        return uri.AbsoluteUri;
     }
 
-    private static bool TryCreateSubmissionDto(IElement httpSubmissionElement, out SubmissionDto submissionDto)
-    {
-        submissionDto = default;
-        
-        if (!TryGetId(httpSubmissionElement, out var id)) return false;
-        if (!TryGetDate(httpSubmissionElement, out var date)) return false;
-        if (!TryGetProblemId(httpSubmissionElement, out var problemId)) return false;
-        if (!TryGetStatus(httpSubmissionElement, out var status)) return false;
-        
-        submissionDto = new SubmissionDto(id, date, problemId, status);
-        return true;
-    }
+    private static bool IsPending(string verdict) => verdict is
+        "waiting" or "queued" or "queue" or "compiling" or "running" or "testing" or
+        "judging" or "pending" or "in queue" or "waiting for judging" ||
+        verdict.StartsWith("running on test", StringComparison.Ordinal);
 
-    private static bool TryGetStatus(IElement httpSubmissionElement, out SolutionStatusType status)
-    {
-        status = default;
-        
-        var verdictNode = httpSubmissionElement.QuerySelector("td[class^='verdict']");
-        var verdict = verdictNode?.TextContent.Trim() ?? string.Empty;
-        
-        if (string.IsNullOrEmpty(verdict)) return false;
-        
-        status = string.Equals(verdict, "Accepted", StringComparison.InvariantCultureIgnoreCase)
-            ? SolutionStatusType.Success
-            : SolutionStatusType.Failure;
-        
-        return true;
-    }
-
-    private static bool TryGetProblemId(IElement httpSubmissionElement, out int id)
-    {
-        id = -1;
-        
-        var problemNode = httpSubmissionElement.QuerySelector("td.problem a");
-        var href = problemNode?.GetAttribute("href");
-
-        if (string.IsNullOrEmpty(href)) return false;
-        
-        var queryParams = href.Split('&');
-        var stringId = queryParams
-            .FirstOrDefault(p => p.Contains("num="))
-            ?.Replace("?", "")
-            .Replace("num=", "");
-        
-        return  !string.IsNullOrEmpty(stringId) && int.TryParse(stringId, out id);
-    }
-
-    private static bool TryGetDate(IElement httpSubmissionElement, out DateTime date)
+    private static bool TryGetDate(IElement row, out DateTime date)
     {
         date = default;
-        
-        var nobrs = httpSubmissionElement.QuerySelectorAll("nobr").Select(x => x.TextContent);
-        var stringDate = string.Join(" ", nobrs);
-        
-        return DateTime.TryParseExact(stringDate, DateFormat, CultureInfo.InvariantCulture, DateTimeStyles.None, out date);
+        var nobrs = row.QuerySelectorAll("nobr").Select(x => x.TextContent);
+        var text = string.Join(" ", nobrs);
+        if (!DateTime.TryParseExact(text, DateFormat, CultureInfo.InvariantCulture,
+                DateTimeStyles.None, out var localDate))
+            return false;
+
+        if (SubmissionTimeZone.IsInvalidTime(localDate)) return false;
+        date = TimeZoneInfo.ConvertTimeToUtc(localDate, SubmissionTimeZone);
+        return true;
     }
 
-    private static bool TryGetId(IElement httpSubmissionElement, out int id)
+    private static bool TryGetProblemId(IElement row, out int id)
     {
-        id = -1;
-        
-        var stringId = httpSubmissionElement.QuerySelector("td.id")?.TextContent;
-        
-        return !string.IsNullOrEmpty(stringId) && int.TryParse(stringId, out id) ;
+        id = 0;
+
+        var href = row.QuerySelector("td.problem a")?.GetAttribute("href");
+
+        if (string.IsNullOrEmpty(href))
+            return false;
+
+        var queryParams = href[(href.IndexOf('?') + 1)..].Split('&');
+
+        var space = queryParams
+            .FirstOrDefault(p => p.StartsWith("space="));
+
+        if (space is not null && space != "space=1")
+            return false;
+
+        var stringId = queryParams
+            .FirstOrDefault(p => p.StartsWith("num="))
+            ?.Replace("num=", "");
+
+        return !string.IsNullOrEmpty(stringId) &&
+               int.TryParse(stringId, out id);
     }
+
+    private static Exception Unavailable() =>
+        new ArgumentException("Не удалось загрузить посылки Timus.");
 }
