@@ -62,6 +62,8 @@ internal sealed class UpdatePoolHandler : IRequestHandler<UpdatePoolCommand>
         await UpdateTagsAsync(pool.Id, request.TagsId, ct);
         await UpdateMyProblemsAsync(pool.Id, request.MyProblemsId, ct);
 
+        _poolRepository.MarkUpdated(pool);
+
         await _unitOfWork.SaveChangesAsync(ct);
     }
 

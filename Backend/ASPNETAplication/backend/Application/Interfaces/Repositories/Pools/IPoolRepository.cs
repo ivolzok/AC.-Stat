@@ -22,6 +22,8 @@ internal interface IPoolRepository
 
     void Remove(Pool pool);
 
+    void MarkUpdated(Pool pool);
+
     Task<IReadOnlyList<PoolDto>> GetUserPoolsAsync(
         int userId,
         CancellationToken ct);
