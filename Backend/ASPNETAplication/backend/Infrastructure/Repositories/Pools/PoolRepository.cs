@@ -1,3 +1,4 @@
+using System.Data;
 using Backend.Application.Interfaces.Repositories.Pools;
 using Backend.Domain.Entities.Pools;
 using Backend.Infrastructure.Data;
@@ -59,6 +60,9 @@ internal sealed class PoolRepository : IPoolRepository
 
     public async Task<PoolDetailsDto?> GetPoolDetailsAsync(int userId, int poolId, CancellationToken ct)
     {
+        await using var transaction = await _context.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead, ct);
+
         var pool = await _context.Pools.AsNoTracking().Where(x => x.UserId == userId && x.Id == poolId)
             .AsSingleQuery()
             .Select(x => new
@@ -68,26 +72,34 @@ internal sealed class PoolRepository : IPoolRepository
                         join tag in _context.Tags on relation.TagId equals tag.Id
                         where relation.PoolId == x.Id
                         orderby tag.Id
-                        select tag.Name).ToList(),
-                MyProblems = (from relation in _context.MyProblemToPools
-                              join myProblem in _context.MyProblems on relation.MyProblemId equals myProblem.Id
-                              where relation.PoolId == x.Id && myProblem.UserId == userId
-                              orderby relation.Position, myProblem.Id
-                              select new
-                              {
-                                  myProblem.Id, myProblem.Rate, ProblemId = myProblem.Problem.Id,
-                                  myProblem.Problem.Name, myProblem.Problem.Platform,
-                                  Tags = (from tagRelation in _context.TagToMyProblems
-                                          join tag in _context.Tags on tagRelation.TagId equals tag.Id
-                                          where tagRelation.MyProblemId == myProblem.Id
-                                          orderby tag.Id
-                                          select tag.Name).ToList()
-                              }).ToList()
+                        select tag.Name).ToList()
             }).SingleOrDefaultAsync(ct);
 
-        if (pool is null) return null;
+        if (pool is null)
+        {
+            await transaction.CommitAsync(ct);
+            return null;
+        }
 
-        var problems = pool.MyProblems.Select(x => new MyProblemDto(x.Id,
+        var rows = await (from relation in _context.MyProblemToPools.AsNoTracking()
+                          join myProblem in _context.MyProblems.AsNoTracking() on relation.MyProblemId equals myProblem.Id
+                          join p in _context.Pools.AsNoTracking() on relation.PoolId equals p.Id
+                          where p.Id == poolId && p.UserId == userId && myProblem.UserId == userId
+                          orderby relation.Position, myProblem.Id
+                          select new
+                          {
+                              myProblem.Id, myProblem.Rate, ProblemId = myProblem.Problem.Id,
+                              myProblem.Problem.Name, myProblem.Problem.Platform,
+                              Tags = (from tagRelation in _context.TagToMyProblems
+                                      join tag in _context.Tags on tagRelation.TagId equals tag.Id
+                                      where tagRelation.MyProblemId == myProblem.Id
+                                      orderby tag.Id
+                                      select tag.Name).ToList()
+                          }).AsSingleQuery().ToListAsync(ct);
+
+        await transaction.CommitAsync(ct);
+
+        var problems = rows.Select(x => new MyProblemDto(x.Id,
             new ProblemSummaryDto(x.ProblemId, x.Name, x.Platform.ToString().ToLowerInvariant()),
             x.Rate, x.Tags)).ToList();
 

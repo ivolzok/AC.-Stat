@@ -1,3 +1,4 @@
+using System.Data;
 using Backend.Application.Interfaces.Repositories.Groups;
 using Backend.Domain.Entities.Groups;
 using Backend.Infrastructure.Data;
@@ -54,63 +55,83 @@ internal sealed class GroupRepository : IGroupRepository
 
     public async Task<GroupResultsDto> GetGroupResultsAsync(int groupId, DateTime nowUtc, CancellationToken ct)
     {
-        var students = await (from member in _context.UserToGroups.AsNoTracking()
-                              join user in _context.Users.AsNoTracking() on member.UserId equals user.Id
-                              where member.GroupId == groupId && member.Role == GroupRoleType.Student
-                              orderby user.Id
-                              select new { user.Id, user.Name }).ToListAsync(ct);
+        await using var transaction = await _context.Database.BeginTransactionAsync(
+            IsolationLevel.RepeatableRead, ct);
 
-        var contests = await _context.Contests.AsNoTracking()
+        var students = await GetStudentsAsync(groupId, ct);
+        var contests = await GetStartedContestsAsync(groupId, nowUtc, ct);
+        var problems = await GetContestProblemsAsync(contests.Select(x => x.Id).ToArray(), ct);
+        var solutions = await GetSolutionsAsync(students.Select(x => x.Id).ToArray(),
+            problems.Select(x => x.ProblemId).Distinct().ToArray(), ct);
+
+        await transaction.CommitAsync(ct);
+
+        var contestDtos = BuildContestDtos(contests, problems);
+        var studentDtos = BuildStudentDtos(students, contests, problems, solutions, ct);
+
+        return new GroupResultsDto(
+            new GroupResultsSummaryDto(studentDtos.Count, contestDtos.Count, problems.Count),
+            contestDtos, studentDtos);
+    }
+
+    private Task<List<StudentRow>> GetStudentsAsync(int groupId, CancellationToken ct)
+        => (from member in _context.UserToGroups.AsNoTracking()
+            join user in _context.Users.AsNoTracking() on member.UserId equals user.Id
+            where member.GroupId == groupId && member.Role == GroupRoleType.Student
+            orderby user.Id
+            select new StudentRow(user.Id, user.Name)).ToListAsync(ct);
+
+    private Task<List<ContestRow>> GetStartedContestsAsync(int groupId, DateTime nowUtc, CancellationToken ct)
+        => _context.Contests.AsNoTracking()
             .Where(x => x.GroupId == groupId && x.StartsAt <= nowUtc)
             .OrderBy(x => x.StartsAt).ThenBy(x => x.Id)
-            .Select(x => new { x.Id, x.Name, x.StartsAt, x.EndsAt }).ToListAsync(ct);
+            .Select(x => new ContestRow(x.Id, x.Name, x.StartsAt, x.EndsAt)).ToListAsync(ct);
 
-        var contestIds = contests.Select(x => x.Id).ToArray();
-        var problems = await (from contestProblem in _context.ContestProblems.AsNoTracking()
-                              join problem in _context.Problems.AsNoTracking() on contestProblem.ProblemId equals problem.Id
-                              where contestIds.Contains(contestProblem.ContestId)
-                              orderby contestProblem.ContestId, contestProblem.Position
-                              select new
-                              {
-                                  contestProblem.Id,
-                                  contestProblem.ContestId,
-                                  contestProblem.Position,
-                                  contestProblem.Points,
-                                  ProblemId = problem.Id,
-                                  problem.Name,
-                                  problem.Platform
-                              }).ToListAsync(ct);
+    private Task<List<ContestProblemRow>> GetContestProblemsAsync(int[] contestIds, CancellationToken ct)
+        => (from contestProblem in _context.ContestProblems.AsNoTracking()
+            join problem in _context.Problems.AsNoTracking() on contestProblem.ProblemId equals problem.Id
+            where contestIds.Contains(contestProblem.ContestId)
+            orderby contestProblem.ContestId, contestProblem.Position
+            select new ContestProblemRow(contestProblem.Id, contestProblem.ContestId,
+                contestProblem.Position, contestProblem.Points, problem.Id, problem.Name,
+                problem.Platform)).ToListAsync(ct);
 
+    private async Task<List<SolutionRow>> GetSolutionsAsync(int[] studentIds, int[] problemIds, CancellationToken ct)
+    {
+        if (studentIds.Length == 0 || problemIds.Length == 0)
+            return new List<SolutionRow>();
+
+        return await (from solution in _context.Solutions.AsNoTracking()
+                      join problem in _context.Problems.AsNoTracking()
+                          on new { solution.Platform, solution.PlatformProblemId }
+                          equals new { problem.Platform, problem.PlatformProblemId }
+                      where studentIds.Contains(solution.UserId) && problemIds.Contains(problem.Id)
+                      select new SolutionRow(solution.UserId, problem.Id, solution.Status,
+                          solution.Attempts, solution.FirstSuccessDate)).ToListAsync(ct);
+    }
+
+    private static List<GroupResultsContestDto> BuildContestDtos(
+        IReadOnlyList<ContestRow> contests, IReadOnlyList<ContestProblemRow> problems)
+    {
         var problemsByContest = problems.ToLookup(x => x.ContestId);
-        var contestDtos = contests.Select(contest => new GroupResultsContestDto(
+        return contests.Select(contest => new GroupResultsContestDto(
             contest.Id, contest.Name,
             problemsByContest[contest.Id].Select(x => new GroupResultsContestProblemDto(
                 x.Id, ContestProblemLetter.FromPosition(x.Position),
                 new ProblemSummaryDto(x.ProblemId, x.Name, x.Platform.ToString().ToLowerInvariant()),
                 x.Points)).ToList())).ToList();
+    }
 
+    private static List<GroupResultsStudentDto> BuildStudentDtos(
+        IReadOnlyList<StudentRow> students, IReadOnlyList<ContestRow> contests,
+        IReadOnlyList<ContestProblemRow> problems, IReadOnlyList<SolutionRow> solutions,
+        CancellationToken ct)
+    {
         var resultsByStudent = students.ToDictionary(x => x.Id,
             _ => new List<GroupResultsStudentResultDto>());
 
-        if (students.Count > 0 && problems.Count > 0)
+        if (solutions.Count > 0)
         {
-            var studentIds = students.Select(x => x.Id).ToArray();
-            var problemIds = problems.Select(x => x.ProblemId).Distinct().ToArray();
-            
-            var solutions = await (from solution in _context.Solutions.AsNoTracking()
-                                   join problem in _context.Problems.AsNoTracking()
-                                       on new { solution.Platform, solution.PlatformProblemId }
-                                       equals new { problem.Platform, problem.PlatformProblemId }
-                                   where studentIds.Contains(solution.UserId) && problemIds.Contains(problem.Id)
-                                   select new
-                                   {
-                                       solution.UserId,
-                                       ProblemId = problem.Id,
-                                       solution.Status,
-                                       solution.Attempts,
-                                       solution.FirstSuccessDate
-                                   }).ToListAsync(ct);
-
             var contestsById = contests.ToDictionary(x => x.Id);
             var problemsById = problems.ToLookup(x => x.ProblemId);
             foreach (var solution in solutions)
@@ -130,12 +151,18 @@ internal sealed class GroupRepository : IGroupRepository
             }
         }
 
-        var studentDtos = students.Select(x => new GroupResultsStudentDto(x.Id, x.Name,
+        return students.Select(x => new GroupResultsStudentDto(x.Id, x.Name,
             resultsByStudent[x.Id].OrderBy(result => result.ContestId)
                 .ThenBy(result => result.ContestProblemId).ToList())).ToList();
-
-        return new GroupResultsDto(
-            new GroupResultsSummaryDto(studentDtos.Count, contestDtos.Count, problems.Count),
-            contestDtos, studentDtos);
     }
+
+    private sealed record StudentRow(int Id, string Name);
+
+    private sealed record ContestRow(int Id, string Name, DateTime StartsAt, DateTime EndsAt);
+
+    private sealed record ContestProblemRow(int Id, int ContestId, int Position, int Points,
+        int ProblemId, string Name, PlatformType Platform);
+
+    private sealed record SolutionRow(int UserId, int ProblemId, SolutionStatusType Status,
+        int Attempts, DateTime? FirstSuccessDate);
 }
