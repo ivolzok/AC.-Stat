@@ -20,8 +20,10 @@ internal class UserToGroupConfiguration : IEntityTypeConfiguration<UserToGroup>
             .IsRequired();
 
         builder.Property(x => x.Role)
-            .IsRequired()
-            .IsConcurrencyToken();
+            .IsRequired();
+
+        builder.Property<uint>("Version")
+            .IsRowVersion();
 
         builder.Property(x => x.CreatedAt)
             .IsRequired()
