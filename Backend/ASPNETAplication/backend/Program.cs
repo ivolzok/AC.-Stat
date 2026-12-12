@@ -35,6 +35,7 @@ var builder = WebApplication.CreateBuilder(args);
 AddDatabase(builder.Services, builder.Configuration);
 AddRepositories(builder.Services);
 AddServices(builder.Services, builder.Configuration);
+AddMediator(builder.Services);
 AddJwtAuthentication(builder.Services, builder.Configuration);
 AddRateLimiting(builder.Services);
 AddControllers(builder.Services);
@@ -48,6 +49,12 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+static void AddMediator(IServiceCollection services)
+{
+    services.AddMediatR(configuration =>
+        configuration.RegisterServicesFromAssembly(typeof(Program).Assembly));
+}
 
 static void AddDatabase(IServiceCollection services, IConfiguration configuration)
 {
@@ -107,6 +114,7 @@ static void AddServices(IServiceCollection services, IConfiguration configuratio
     AddPlatformClients(services);
     services.AddScoped<SolutionSynchronizationService>();
     services.AddHostedService<SolutionSynchronizationBackgroundService>();
+    services.AddHostedService<PendingRegistrationCleanupBackgroundService>();
 }
 
 static void AddProblemParsers(IServiceCollection services)
