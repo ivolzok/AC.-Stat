@@ -22,6 +22,7 @@ using Microsoft.EntityFrameworkCore;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 using Backend.Application.Interfaces.Services;
+using Backend.Application.Services;
 using Backend.Infrastructure.Services;
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
@@ -102,6 +103,8 @@ static void AddServices(IServiceCollection services, IConfiguration configuratio
     
     AddProblemParsers(services);
     AddPlatformClients(services);
+    services.AddScoped<SolutionSynchronizationService>();
+    services.AddHostedService<SolutionSynchronizationBackgroundService>();
 }
 
 static void AddProblemParsers(IServiceCollection services)
@@ -135,17 +138,13 @@ static void AddPlatformClients(IServiceCollection services)
             UseCookies = false
         });
 
-    services.AddKeyedTransient<IPlatformClient>(
+    services.AddKeyedSingleton<IPlatformClient>(
         PlatformType.Timus.ToString(), (provider, _) =>
-            new TimusClient(provider
-                .GetRequiredService<IHttpClientFactory>()
-                .CreateClient(clientName)));
+            new TimusClient(provider.GetRequiredService<IHttpClientFactory>(), clientName));
 
-    services.AddKeyedTransient<IPlatformClient>(
+    services.AddKeyedSingleton<IPlatformClient>(
         PlatformType.Acmp.ToString(), (provider, _) =>
-            new AcmpClient(provider
-                .GetRequiredService<IHttpClientFactory>()
-                .CreateClient(clientName)));
+            new AcmpClient(provider.GetRequiredService<IHttpClientFactory>(), clientName));
 
     services.AddTransient<IPlatformClientFactory>(provider =>
         new PlatformClientFactory((IKeyedServiceProvider)provider));

@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Net;
+using System.Globalization;
 using System.Text;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
@@ -13,7 +14,10 @@ namespace Backend.Infrastructure.ExternalServices;
 
 internal sealed class AcmpClient : IPlatformClient
 {
-    private readonly HttpClient _httpClient;
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly string _clientName;
+    private int _requestDelayMs = 1000;
+    private const int MaxRequestDelayMs = 60_000;
     private const string Url = "https://acmp.ru/";
     private const string DateFormat = "dd.MM.yyyy H:mm:ss";
     private static readonly TimeZoneInfo SubmissionTimeZone =
@@ -24,9 +28,10 @@ internal sealed class AcmpClient : IPlatformClient
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
 
-    internal AcmpClient(HttpClient httpClient)
+    internal AcmpClient(IHttpClientFactory httpClientFactory, string clientName)
     {
-        _httpClient = httpClient;
+        _httpClientFactory = httpClientFactory;
+        _clientName = clientName;
     }
 
     public async Task<IReadOnlyList<SubmissionDto>> GetSubmissionsAsync(
@@ -37,17 +42,14 @@ internal sealed class AcmpClient : IPlatformClient
         var result = new List<SubmissionDto>();
         var parser = new HtmlParser();
         int? previousId = null;
+        using var httpClient = _httpClientFactory.CreateClient(_clientName);
 
         while (currentUrl is not null)
         {
             ct.ThrowIfCancellationRequested();
             if (!visited.Add(currentUrl)) throw Unavailable();
 
-            string html;
-            try { html = await _httpClient.GetStringAsync(currentUrl, ct); }
-            catch (HttpRequestException) { throw Unavailable(); }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
-
+            var html = await LoadPageAsync(httpClient, currentUrl, ct);
             var document = await parser.ParseDocumentAsync(html, ct);
             var table = document.QuerySelector("table.main.refresh") ?? throw Unavailable();
             var rows = table.QuerySelectorAll("tr.gray, tr.white");
@@ -62,6 +64,37 @@ internal sealed class AcmpClient : IPlatformClient
         ct.ThrowIfCancellationRequested();
         if (lastCheckedSubmissionId != 0) throw Unavailable();
         return result;
+    }
+
+    private async Task<string> LoadPageAsync(HttpClient httpClient, string url, CancellationToken ct)
+    {
+        await Task.Delay(_requestDelayMs, ct);
+
+        try
+        {
+            using var response = await httpClient.GetAsync(url, ct);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                _requestDelayMs = Math.Min(
+                    (int)Math.Ceiling(_requestDelayMs * 1.5), MaxRequestDelayMs);
+
+                var retryAfter = response.Headers.RetryAfter;
+                var delay = retryAfter?.Delta ??
+                    (retryAfter?.Date is DateTimeOffset date
+                        ? date - DateTimeOffset.UtcNow
+                        : TimeSpan.Zero);
+
+                var retryAfterSeconds = (int)Math.Clamp(
+                    Math.Ceiling(delay.TotalSeconds), 0, int.MaxValue);
+
+                throw Unavailable(retryAfterSeconds);
+            }
+
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsStringAsync(ct);
+        }
+        catch (HttpRequestException) { throw Unavailable(); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
     }
 
     private static bool FillResultWithRowsUntilLastChecked(
@@ -164,6 +197,7 @@ internal sealed class AcmpClient : IPlatformClient
     }
 
 
-    private static RequestException Unavailable() =>
-        new(RequestError.ServiceUnavailable, "Не удалось загрузить посылки Acmp.");
+    private static RequestException Unavailable(int? retryAfterSeconds = null) =>
+        new(RequestError.ServiceUnavailable, "Не удалось загрузить посылки Acmp.",
+            retryAfterSeconds: retryAfterSeconds);
 }

@@ -1,4 +1,5 @@
-﻿using System.Globalization;
+﻿using System.Net;
+using System.Globalization;
 using AngleSharp.Dom;
 using AngleSharp.Html.Dom;
 using AngleSharp.Html.Parser;
@@ -12,15 +13,19 @@ namespace Backend.Infrastructure.ExternalServices;
 
 internal sealed class TimusClient : IPlatformClient
 {
-    private readonly HttpClient _httpClient;
+    private readonly IHttpClientFactory _httpClientFactory;
+    private readonly string _clientName;
+    private int _requestDelayMs = 1000;
+    private const int MaxRequestDelayMs = 60_000;
     private const string Url = "https://acm.timus.ru/";
     private const string DateFormat = "HH:mm:ss d MMM yyyy";
     private static readonly TimeZoneInfo SubmissionTimeZone =
         TimeZoneInfo.FindSystemTimeZoneById("Asia/Yekaterinburg");
 
-    internal TimusClient(HttpClient httpClient)
+    internal TimusClient(IHttpClientFactory httpClientFactory, string clientName)
     {
-        _httpClient = httpClient;
+        _httpClientFactory = httpClientFactory;
+        _clientName = clientName;
     }
 
     public async Task<IReadOnlyList<SubmissionDto>> GetSubmissionsAsync(
@@ -31,17 +36,14 @@ internal sealed class TimusClient : IPlatformClient
         var result = new List<SubmissionDto>();
         var parser = new HtmlParser();
         int? previousId = null;
+        using var httpClient = _httpClientFactory.CreateClient(_clientName);
 
         while (currentUrl is not null)
         {
             ct.ThrowIfCancellationRequested();
             if (!visited.Add(currentUrl)) throw Unavailable();
 
-            string html;
-            try { html = await _httpClient.GetStringAsync(currentUrl, ct); }
-            catch (HttpRequestException) { throw Unavailable(); }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
-
+            var html = await LoadPageAsync(httpClient, currentUrl, ct);
             var document = await parser.ParseDocumentAsync(html, ct);
             var table = document.QuerySelector("table.status") ?? throw Unavailable();
             var rows = table.QuerySelectorAll("tr.even, tr.odd");
@@ -56,6 +58,37 @@ internal sealed class TimusClient : IPlatformClient
         ct.ThrowIfCancellationRequested();
         if (lastCheckedSubmissionId != 0) throw Unavailable();
         return result;
+    }
+
+    private async Task<string> LoadPageAsync(HttpClient httpClient, string url, CancellationToken ct)
+    {
+        await Task.Delay(_requestDelayMs, ct);
+
+        try
+        {
+            using var response = await httpClient.GetAsync(url, ct);
+            if (response.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                _requestDelayMs = Math.Min(
+                    (int)Math.Ceiling(_requestDelayMs * 1.5), MaxRequestDelayMs);
+
+                var retryAfter = response.Headers.RetryAfter;
+                var delay = retryAfter?.Delta ??
+                    (retryAfter?.Date is DateTimeOffset date
+                        ? date - DateTimeOffset.UtcNow
+                        : TimeSpan.Zero);
+
+                var retryAfterSeconds = (int)Math.Clamp(
+                    Math.Ceiling(delay.TotalSeconds), 0, int.MaxValue);
+
+                throw Unavailable(retryAfterSeconds);
+            }
+
+            response.EnsureSuccessStatusCode();
+            return await response.Content.ReadAsStringAsync(ct);
+        }
+        catch (HttpRequestException) { throw Unavailable(); }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
     }
 
     private static bool FillResultWithRowsUntilLastChecked(
@@ -165,6 +198,7 @@ internal sealed class TimusClient : IPlatformClient
                int.TryParse(stringId, out id);
     }
 
-    private static Exception Unavailable() =>
-        new ArgumentException("Не удалось загрузить посылки Timus.");
+    private static RequestException Unavailable(int? retryAfterSeconds = null) =>
+        new(RequestError.ServiceUnavailable, "Не удалось загрузить посылки Timus.",
+            retryAfterSeconds: retryAfterSeconds);
 }
