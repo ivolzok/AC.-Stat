@@ -16,6 +16,7 @@ internal sealed class AcmpClient : IPlatformClient
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly string _clientName;
+    private readonly ILogger<AcmpClient> _logger;
     private int _requestDelayMs = 1000;
     private const int MaxRequestDelayMs = 60_000;
     private const string Url = "https://acmp.ru/";
@@ -28,10 +29,12 @@ internal sealed class AcmpClient : IPlatformClient
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
 
-    internal AcmpClient(IHttpClientFactory httpClientFactory, string clientName)
+    internal AcmpClient(IHttpClientFactory httpClientFactory, string clientName,
+        ILogger<AcmpClient> logger)
     {
         _httpClientFactory = httpClientFactory;
         _clientName = clientName;
+        _logger = logger;
     }
 
     public async Task<IReadOnlyList<SubmissionDto>> GetSubmissionsAsync(
@@ -47,22 +50,22 @@ internal sealed class AcmpClient : IPlatformClient
         while (currentUrl is not null)
         {
             ct.ThrowIfCancellationRequested();
-            if (!visited.Add(currentUrl)) throw Unavailable();
+            if (!visited.Add(currentUrl)) throw Unavailable("Pagination loop detected");
 
             var html = await LoadPageAsync(httpClient, currentUrl, ct);
             var document = await parser.ParseDocumentAsync(html, ct);
-            var table = document.QuerySelector("table.main.refresh") ?? throw Unavailable();
+            var table = document.QuerySelector("table.main.refresh") ?? throw Unavailable("Submission table not found");
             var rows = table.QuerySelectorAll("tr.gray, tr.white");
 
             if (FillResultWithRowsUntilLastChecked(result, rows, lastCheckedSubmissionId, ref previousId, ct))
                 return result;
 
             currentUrl = GetNextPageLink(document, currentUrl);
-            if (rows.Length == 0 && currentUrl is not null) throw Unavailable();
+            if (rows.Length == 0 && currentUrl is not null) throw Unavailable("Empty page with next-page link");
         }
 
         ct.ThrowIfCancellationRequested();
-        if (lastCheckedSubmissionId != 0) throw Unavailable();
+        if (lastCheckedSubmissionId != 0) throw Unavailable("Saved submission cursor not found");
         return result;
     }
 
@@ -87,17 +90,28 @@ internal sealed class AcmpClient : IPlatformClient
                 var retryAfterSeconds = (int)Math.Clamp(
                     Math.Ceiling(delay.TotalSeconds), 0, int.MaxValue);
 
-                throw Unavailable(retryAfterSeconds);
+                _logger.LogWarning(
+                    "Platform returned HTTP 429. RequestDelayMs: {RequestDelayMs}; RetryAfterSeconds: {RetryAfterSeconds}",
+                    _requestDelayMs, retryAfterSeconds);
+                throw Unavailable(retryAfterSeconds: retryAfterSeconds);
             }
 
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadAsStringAsync(ct);
         }
-        catch (HttpRequestException) { throw Unavailable(); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning("Submission page HTTP request failed. StatusCode: {StatusCode}; Error: {Error}; Cause: {CauseType}",
+                (int?)ex.StatusCode, ex.HttpRequestError, ex.GetBaseException().GetType().FullName);
+            throw Unavailable();
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw Unavailable("Submission page request timed out or was canceled by the HTTP client");
+        }
     }
 
-    private static bool FillResultWithRowsUntilLastChecked(
+    private bool FillResultWithRowsUntilLastChecked(
         List<SubmissionDto> result, IHtmlCollection<IElement> rows,
         int lastCheckedSubmissionId, ref int? previousId, CancellationToken ct)
     {
@@ -106,8 +120,8 @@ internal sealed class AcmpClient : IPlatformClient
             ct.ThrowIfCancellationRequested();
             var fields = row.QuerySelectorAll("td");
             if (fields.Length == 0 || !int.TryParse(fields[0].TextContent, out var id) || id <= 0)
-                throw Unavailable();
-            if (previousId is int previous && id >= previous) throw Unavailable();
+                throw Unavailable("Invalid submission ID");
+            if (previousId is int previous && id >= previous) throw Unavailable("Unexpected submission order");
             previousId = id;
             if (id == lastCheckedSubmissionId) return true;
 
@@ -134,17 +148,17 @@ internal sealed class AcmpClient : IPlatformClient
         return false;
     }
 
-    private static string BuildStatusUrl(string accountUrl)
+    private string BuildStatusUrl(string accountUrl)
     {
         if (!Uri.TryCreate(accountUrl, UriKind.Absolute, out var uri) ||
             !QueryHelpers.ParseQuery(uri.Query).TryGetValue("id", out var values) ||
             values.Count != 1 || !int.TryParse(values[0], out var id) || id <= 0)
-            throw Unavailable();
+            throw Unavailable("Invalid account link or ID");
 
         return FormattableString.Invariant($"{Url}index.asp?main=status&id_mem={id}");
     }
 
-    private static string? GetNextPageLink(IHtmlDocument document, string currentUrl)
+    private string? GetNextPageLink(IHtmlDocument document, string currentUrl)
     {
         var href = document.QuerySelectorAll("td[align='right'] a")
             .Select(x => x.GetAttribute("href"))
@@ -155,7 +169,7 @@ internal sealed class AcmpClient : IPlatformClient
         if (!Uri.TryCreate(new Uri(currentUrl), href, out var uri) ||
             uri.Scheme != "https" || uri.Host != new Uri(Url).Host ||
             !uri.IsDefaultPort || uri.UserInfo.Length != 0)
-            throw Unavailable();
+            throw Unavailable("Invalid next-page link");
 
         return uri.AbsoluteUri;
     }
@@ -196,6 +210,12 @@ internal sealed class AcmpClient : IPlatformClient
                int.TryParse(stringId, out id) && id > 0;
     }
 
+
+    private RequestException Unavailable(string reason)
+    {
+        _logger.LogWarning("Submission history unavailable. Reason: {Reason}", reason);
+        return Unavailable();
+    }
 
     private static RequestException Unavailable(int? retryAfterSeconds = null) =>
         new(RequestError.ServiceUnavailable, "Не удалось загрузить посылки Acmp.",

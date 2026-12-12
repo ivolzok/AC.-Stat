@@ -15,17 +15,20 @@ internal sealed class SolutionSynchronizationService
     private readonly ISolutionRepository _solutionRepository;
     private readonly IPlatformClientFactory _platformClientFactory;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILogger<SolutionSynchronizationService> _logger;
 
     public SolutionSynchronizationService(
         IUserLinkRepository userLinkRepository,
         ISolutionRepository solutionRepository,
         IPlatformClientFactory platformClientFactory,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ILogger<SolutionSynchronizationService> logger)
     {
         _userLinkRepository = userLinkRepository;
         _solutionRepository = solutionRepository;
         _platformClientFactory = platformClientFactory;
         _unitOfWork = unitOfWork;
+        _logger = logger;
     }
 
     internal async Task SynchronizeAsync(int userId, PlatformType platform, CancellationToken ct)
@@ -48,6 +51,9 @@ internal sealed class SolutionSynchronizationService
 
         userLink.UpdateLastSubmissionId(submissions[0].SubmissionId);
         await _unitOfWork.SaveChangesAsync(ct);
+        _logger.LogInformation(
+            "New submissions processed and saved. Platform: {Platform}; UserId: {UserId}; Submissions: {Count}; Cursor: {LastSubmissionId}",
+            platform, userId, submissions.Count, submissions[0].SubmissionId);
     }
 
     private async Task<IReadOnlyList<SubmissionDto>> GetSubmissionsAsync

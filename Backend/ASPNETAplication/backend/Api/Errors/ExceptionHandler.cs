@@ -8,7 +8,8 @@ internal static class ExceptionHandler
 {
     internal static async Task HandleAsync(HttpContext context)
     {
-        var exception = context.Features.Get<IExceptionHandlerFeature>()?.Error;
+        var feature = context.Features.Get<IExceptionHandlerFeature>();
+        var exception = feature?.Error;
 
         if (context.RequestAborted.IsCancellationRequested)
             return;
@@ -20,6 +21,28 @@ internal static class ExceptionHandler
             _ => ApiErrorFactory.FromStatusCode(StatusCodes.Status500InternalServerError)
         };
         
+        if (error.Status >= StatusCodes.Status500InternalServerError)
+        {
+            var logger = context.RequestServices.GetRequiredService<ILoggerFactory>()
+                .CreateLogger(typeof(ExceptionHandler).FullName!);
+            var route = (feature?.Endpoint as RouteEndpoint)?.RoutePattern.RawText ?? "<unknown>";
+
+            if (error.Status == StatusCodes.Status503ServiceUnavailable)
+            {
+                logger.LogWarning("HTTP {StatusCode}. Method: {Method}; Route: {Route}",
+                    error.Status, context.Request.Method, route);
+            }
+            else
+            {
+                logger.LogError(
+                    "HTTP {StatusCode}. Method: {Method}; Route: {Route}; Exception: {ExceptionType}; Cause: {CauseType}; SQLSTATE: {SqlState}; Stack: {StackTrace}",
+                    error.Status, context.Request.Method, route, exception?.GetType().FullName,
+                    exception?.GetBaseException().GetType().FullName,
+                    (exception?.GetBaseException() as System.Data.Common.DbException)?.SqlState,
+                    exception?.StackTrace);
+            }
+        }
+
         context.Response.StatusCode = error.Status;
 
         if (error.Status == StatusCodes.Status429TooManyRequests &&

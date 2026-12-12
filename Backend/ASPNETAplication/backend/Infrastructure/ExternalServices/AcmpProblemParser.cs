@@ -13,31 +13,50 @@ namespace Backend.Infrastructure.ExternalServices;
 internal sealed class AcmpProblemParser : IProblemStatementParser
 {
     private readonly HttpClient _httpClient;
+    private readonly ILogger<AcmpProblemParser> _logger;
 
     static AcmpProblemParser()
     {
         Encoding.RegisterProvider(CodePagesEncodingProvider.Instance);
     }
 
-    public AcmpProblemParser(HttpClient httpClient)
+    public AcmpProblemParser(HttpClient httpClient, ILogger<AcmpProblemParser> logger)
     {
         _httpClient = httpClient;
+        _logger = logger;
     }
 
     public async Task<ProblemDto> Parse(string problemUrl, CancellationToken ct)
     {
-        var uri = new Uri(problemUrl);
-        var id = GetId(uri);
-        var document = await LoadDocument(uri, ct);
-        var root = FindRoot(document);
-        var name = (root.QuerySelector("h1") ?? throw LoadFailed()).TextContent.Trim();
-        var limits = FindLimits(root);
-        var difficulty = GetDifficulty(limits);
-        var data = ReadStatement(root, limits, uri);
+        var id = 0;
+        var stage = "Read problem ID";
+        try
+        {
+            var uri = new Uri(problemUrl);
+            id = GetId(uri);
+            stage = "Load document";
+            var document = await LoadDocument(uri, ct);
+            stage = "Find problem statement";
+            var root = FindRoot(document);
+            stage = "Read problem name";
+            var name = (root.QuerySelector("h1") ?? throw LoadFailed()).TextContent.Trim();
+            stage = "Read limits";
+            var limits = FindLimits(root);
+            stage = "Read difficulty";
+            var difficulty = GetDifficulty(limits);
+            stage = "Read statement sections";
+            var data = ReadStatement(root, limits, uri);
 
-        ct.ThrowIfCancellationRequested();
-        return new ProblemDto(id, name,
-            data, difficulty, problemUrl);
+            ct.ThrowIfCancellationRequested();
+            return new ProblemDto(id, name,
+                data, difficulty, problemUrl);
+        }
+        catch (RequestException ex) when (ex.Error == RequestError.ServiceUnavailable)
+        {
+            if (!ct.IsCancellationRequested)
+                _logger.LogWarning("Problem parsing failed. ProblemId: {ProblemId}; Stage: {Stage}", id, stage);
+            throw;
+        }
     }
 
     private async Task<IHtmlDocument> LoadDocument(Uri uri, CancellationToken ct)

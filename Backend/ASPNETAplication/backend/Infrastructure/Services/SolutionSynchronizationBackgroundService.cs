@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using Backend.Application.Exceptions;
 using Backend.Application.Interfaces.Repositories.Users;
 using Backend.Application.Services;
@@ -9,10 +10,14 @@ internal sealed class SolutionSynchronizationBackgroundService : BackgroundServi
 {
     private static readonly TimeSpan CycleInterval = TimeSpan.FromMinutes(15);
     private readonly IServiceScopeFactory _scopeFactory;
+    private readonly ILogger<SolutionSynchronizationBackgroundService> _logger;
 
-    public SolutionSynchronizationBackgroundService(IServiceScopeFactory scopeFactory)
+    public SolutionSynchronizationBackgroundService(
+        IServiceScopeFactory scopeFactory,
+        ILogger<SolutionSynchronizationBackgroundService> logger)
     {
         _scopeFactory = scopeFactory;
+        _logger = logger;
     }
 
     protected override Task ExecuteAsync(CancellationToken stoppingToken) =>
@@ -27,19 +32,32 @@ internal sealed class SolutionSynchronizationBackgroundService : BackgroundServi
             while (!ct.IsCancellationRequested)
             {
                 var delay = CycleInterval;
+                var stopwatch = Stopwatch.StartNew();
+                _logger.LogInformation("Synchronization cycle started. Platform: {Platform}", platform);
                 try
                 {
                     await SynchronizePlatformAsync(platform, ct);
+                    _logger.LogInformation(
+                        "Synchronization cycle completed. Platform: {Platform}; ElapsedMs: {ElapsedMs}",
+                        platform, stopwatch.ElapsedMilliseconds);
                 }
                 catch (RequestException ex) when (IsRateLimited(ex))
                 {
                     delay = TimeSpan.FromSeconds(Math.Max(
                         ex.RetryAfterSeconds!.Value, CycleInterval.TotalSeconds));
+                    ct.ThrowIfCancellationRequested();
+                    _logger.LogWarning(
+                        "Synchronization cycle stopped by HTTP 429. Platform: {Platform}; ElapsedMs: {ElapsedMs}; NextCycleDelaySeconds: {DelaySeconds}",
+                        platform, stopwatch.ElapsedMilliseconds, delay.TotalSeconds);
                 }
-                catch (Exception)
+                catch (Exception ex)
                 {
                     ct.ThrowIfCancellationRequested();
-                    // Ошибка получения списка привязок. Повтор в следующем цикле.
+                    _logger.LogError(
+                        "Synchronization cycle failed. Platform: {Platform}; ElapsedMs: {ElapsedMs}; Exception: {ExceptionType}; Cause: {CauseType}; SQLSTATE: {SqlState}; Stack: {StackTrace}",
+                        platform, stopwatch.ElapsedMilliseconds, ex.GetType().FullName,
+                        ex.GetBaseException().GetType().FullName,
+                        (ex.GetBaseException() as System.Data.Common.DbException)?.SqlState, ex.StackTrace);
                 }
 
                 await WaitAsync(delay, ct);
@@ -62,23 +80,49 @@ internal sealed class SolutionSynchronizationBackgroundService : BackgroundServi
                 .ToArray();
         }
 
+        _logger.LogInformation("Synchronization accounts loaded. Platform: {Platform}; Accounts: {Count}",
+            platform, userIds.Length);
+
+        var completed = 0;
+        var failed = 0;
         foreach (var userId in userIds)
         {
             ct.ThrowIfCancellationRequested();
             try
             {
                 await SynchronizeAccountAsync(userId, platform, ct);
+                completed++;
             }
             catch (RequestException ex) when (IsRateLimited(ex))
             {
                 // 429 завершает весь текущий цикл этой площадки.
+                ct.ThrowIfCancellationRequested();
+                _logger.LogWarning("Account synchronization rate limited. Platform: {Platform}; UserId: {UserId}",
+                    platform, userId);
                 throw;
             }
-            catch (Exception)
+            catch (RequestException ex) when (ex.Error is RequestError.ServiceUnavailable or RequestError.Conflict)
             {
                 ct.ThrowIfCancellationRequested();
+                failed++;
+                _logger.LogWarning(
+                    "Account synchronization failed. Platform: {Platform}; UserId: {UserId}; Reason: {Reason}",
+                    platform, userId, ex.Error);
+            }
+            catch (Exception ex)
+            {
+                ct.ThrowIfCancellationRequested();
+                failed++;
+                _logger.LogError(
+                    "Account synchronization failed. Platform: {Platform}; UserId: {UserId}; Exception: {ExceptionType}; Cause: {CauseType}; SQLSTATE: {SqlState}; Stack: {StackTrace}",
+                    platform, userId, ex.GetType().FullName, ex.GetBaseException().GetType().FullName,
+                    (ex.GetBaseException() as System.Data.Common.DbException)?.SqlState, ex.StackTrace);
             }
         }
+
+        _logger.LogInformation(
+            "Synchronization accounts processed. Platform: {Platform}; Completed: {Completed}; Failed: {Failed}",
+            platform, completed, failed);
     }
 
     private async Task SynchronizeAccountAsync(int userId, PlatformType platform, CancellationToken ct)

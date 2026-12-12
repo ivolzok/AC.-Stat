@@ -36,6 +36,8 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
+ConfigureLogging(builder.Logging);
+
 AddDatabase(builder.Services, builder.Configuration);
 AddRepositories(builder.Services);
 AddServices(builder.Services, builder.Configuration);
@@ -64,6 +66,19 @@ app.UseAuthorization();
 app.MapControllers();
 
 app.Run();
+
+static void ConfigureLogging(ILoggingBuilder logging)
+{
+    logging.ClearProviders();
+    logging.AddSimpleConsole(options =>
+    {
+        options.TimestampFormat = "yyyy-MM-dd HH:mm:ss 'UTC' ";
+        options.UseUtcTimestamp = true;
+        options.SingleLine = true;
+        options.IncludeScopes = false;
+        options.ColorBehavior = Microsoft.Extensions.Logging.Console.LoggerColorBehavior.Disabled;
+    });
+}
 
 static void AddMediator(IServiceCollection services)
 {
@@ -168,11 +183,13 @@ static void AddPlatformClients(IServiceCollection services)
 
     services.AddKeyedSingleton<IPlatformClient>(
         PlatformType.Timus.ToString(), (provider, _) =>
-            new TimusClient(provider.GetRequiredService<IHttpClientFactory>(), clientName));
+            new TimusClient(provider.GetRequiredService<IHttpClientFactory>(), clientName,
+                provider.GetRequiredService<ILogger<TimusClient>>()));
 
     services.AddKeyedSingleton<IPlatformClient>(
         PlatformType.Acmp.ToString(), (provider, _) =>
-            new AcmpClient(provider.GetRequiredService<IHttpClientFactory>(), clientName));
+            new AcmpClient(provider.GetRequiredService<IHttpClientFactory>(), clientName,
+                provider.GetRequiredService<ILogger<AcmpClient>>()));
 
     services.AddTransient<IPlatformClientFactory>(provider =>
         new PlatformClientFactory((IKeyedServiceProvider)provider));

@@ -12,11 +12,13 @@ namespace Backend.Infrastructure.Services;
 internal sealed class EmailService : IEmailService
 {
     private readonly EmailSettings _settings;
+    private readonly ILogger<EmailService> _logger;
 
-    public EmailService(EmailSettings settings)
+    public EmailService(EmailSettings settings, ILogger<EmailService> logger)
     {
         ArgumentNullException.ThrowIfNull(settings);
         _settings = settings;
+        _logger = logger;
     }
 
     public async Task SendConfirmationCodeAsync(string email, int code, CancellationToken ct)
@@ -34,19 +36,25 @@ internal sealed class EmailService : IEmailService
             ? SecureSocketOptions.SslOnConnect
             : SecureSocketOptions.StartTls;
 
+        var stage = "Connect";
         try
         {
             await client.ConnectAsync(_settings.Host, _settings.Port, security, token);
+            stage = "Authenticate";
             await client.AuthenticateAsync(_settings.Username, _settings.Password, token);
+            stage = "Send";
             await client.SendAsync(new SendRequest(message), token);
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && timeoutCts.IsCancellationRequested)
         {
+            _logger.LogWarning("SMTP operation timed out. Stage: {Stage}", stage);
             throw CreateSendException();
         }
         catch (Exception ex) when (IsExpectedSmtpError(ex))
         {
             ct.ThrowIfCancellationRequested();
+            _logger.LogWarning("SMTP operation failed. Stage: {Stage}; Exception: {ExceptionType}; Cause: {CauseType}",
+                stage, ex.GetType().FullName, ex.GetBaseException().GetType().FullName);
             throw CreateSendException();
         }
         
@@ -56,10 +64,13 @@ internal sealed class EmailService : IEmailService
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested && timeoutCts.IsCancellationRequested)
         {
+            _logger.LogWarning("SMTP disconnect timed out after sending the message");
         }
         catch (Exception ex) when (IsExpectedSmtpError(ex))
         {
             ct.ThrowIfCancellationRequested();
+            _logger.LogWarning("SMTP disconnect failed after sending the message. Exception: {ExceptionType}; Cause: {CauseType}",
+                ex.GetType().FullName, ex.GetBaseException().GetType().FullName);
         }
     }
 

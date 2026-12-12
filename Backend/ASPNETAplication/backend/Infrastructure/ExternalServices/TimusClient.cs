@@ -15,6 +15,7 @@ internal sealed class TimusClient : IPlatformClient
 {
     private readonly IHttpClientFactory _httpClientFactory;
     private readonly string _clientName;
+    private readonly ILogger<TimusClient> _logger;
     private int _requestDelayMs = 1000;
     private const int MaxRequestDelayMs = 60_000;
     private const string Url = "https://acm.timus.ru/";
@@ -22,10 +23,12 @@ internal sealed class TimusClient : IPlatformClient
     private static readonly TimeZoneInfo SubmissionTimeZone =
         TimeZoneInfo.FindSystemTimeZoneById("Asia/Yekaterinburg");
 
-    internal TimusClient(IHttpClientFactory httpClientFactory, string clientName)
+    internal TimusClient(IHttpClientFactory httpClientFactory, string clientName,
+        ILogger<TimusClient> logger)
     {
         _httpClientFactory = httpClientFactory;
         _clientName = clientName;
+        _logger = logger;
     }
 
     public async Task<IReadOnlyList<SubmissionDto>> GetSubmissionsAsync(
@@ -41,22 +44,22 @@ internal sealed class TimusClient : IPlatformClient
         while (currentUrl is not null)
         {
             ct.ThrowIfCancellationRequested();
-            if (!visited.Add(currentUrl)) throw Unavailable();
+            if (!visited.Add(currentUrl)) throw Unavailable("Pagination loop detected");
 
             var html = await LoadPageAsync(httpClient, currentUrl, ct);
             var document = await parser.ParseDocumentAsync(html, ct);
-            var table = document.QuerySelector("table.status") ?? throw Unavailable();
+            var table = document.QuerySelector("table.status") ?? throw Unavailable("Submission table not found");
             var rows = table.QuerySelectorAll("tr.even, tr.odd");
 
             if (FillResultWithRowsUntilLastChecked(result, rows, lastCheckedSubmissionId, ref previousId, ct))
                 return result;
 
             currentUrl = GetNextPageLink(document, currentUrl);
-            if (rows.Length == 0 && currentUrl is not null) throw Unavailable();
+            if (rows.Length == 0 && currentUrl is not null) throw Unavailable("Empty page with next-page link");
         }
 
         ct.ThrowIfCancellationRequested();
-        if (lastCheckedSubmissionId != 0) throw Unavailable();
+        if (lastCheckedSubmissionId != 0) throw Unavailable("Saved submission cursor not found");
         return result;
     }
 
@@ -81,17 +84,28 @@ internal sealed class TimusClient : IPlatformClient
                 var retryAfterSeconds = (int)Math.Clamp(
                     Math.Ceiling(delay.TotalSeconds), 0, int.MaxValue);
 
-                throw Unavailable(retryAfterSeconds);
+                _logger.LogWarning(
+                    "Platform returned HTTP 429. RequestDelayMs: {RequestDelayMs}; RetryAfterSeconds: {RetryAfterSeconds}",
+                    _requestDelayMs, retryAfterSeconds);
+                throw Unavailable(retryAfterSeconds: retryAfterSeconds);
             }
 
             response.EnsureSuccessStatusCode();
             return await response.Content.ReadAsStringAsync(ct);
         }
-        catch (HttpRequestException) { throw Unavailable(); }
-        catch (OperationCanceledException) when (!ct.IsCancellationRequested) { throw Unavailable(); }
+        catch (HttpRequestException ex)
+        {
+            _logger.LogWarning("Submission page HTTP request failed. StatusCode: {StatusCode}; Error: {Error}; Cause: {CauseType}",
+                (int?)ex.StatusCode, ex.HttpRequestError, ex.GetBaseException().GetType().FullName);
+            throw Unavailable();
+        }
+        catch (OperationCanceledException) when (!ct.IsCancellationRequested)
+        {
+            throw Unavailable("Submission page request timed out or was canceled by the HTTP client");
+        }
     }
 
-    private static bool FillResultWithRowsUntilLastChecked(
+    private bool FillResultWithRowsUntilLastChecked(
         List<SubmissionDto> result, IHtmlCollection<IElement> rows,
         int lastCheckedSubmissionId, ref int? previousId, CancellationToken ct)
     {
@@ -99,8 +113,8 @@ internal sealed class TimusClient : IPlatformClient
         {
             ct.ThrowIfCancellationRequested();
             if (!int.TryParse(row.QuerySelector("td.id")?.TextContent, out var id) || id <= 0)
-                throw Unavailable();
-            if (previousId is int previous && id >= previous) throw Unavailable();
+                throw Unavailable("Invalid submission ID");
+            if (previousId is int previous && id >= previous) throw Unavailable("Unexpected submission order");
             
             previousId = id;
             if (id == lastCheckedSubmissionId) return true;
@@ -128,17 +142,17 @@ internal sealed class TimusClient : IPlatformClient
         return false;
     }
 
-    private static string BuildStatusUrl(string accountUrl)
+    private string BuildStatusUrl(string accountUrl)
     {
         if (!Uri.TryCreate(accountUrl, UriKind.Absolute, out var uri) ||
             !QueryHelpers.ParseQuery(uri.Query).TryGetValue("id", out var values) ||
             values.Count != 1 || !int.TryParse(values[0], out var id) || id <= 0)
-            throw Unavailable();
+            throw Unavailable("Invalid account link or ID");
 
         return FormattableString.Invariant($"{Url}status.aspx?author={id}");
     }
 
-    private static string? GetNextPageLink(IHtmlDocument document, string currentUrl)
+    private string? GetNextPageLink(IHtmlDocument document, string currentUrl)
     {
         var href = document.QuerySelectorAll("td.footer_right a")
             .Select(x => x.GetAttribute("href"))
@@ -149,7 +163,7 @@ internal sealed class TimusClient : IPlatformClient
         if (!Uri.TryCreate(new Uri(currentUrl), href, out var uri) ||
             uri.Scheme != "https" || uri.Host != new Uri(Url).Host ||
             !uri.IsDefaultPort || uri.UserInfo.Length != 0)
-            throw Unavailable();
+            throw Unavailable("Invalid next-page link");
 
         return uri.AbsoluteUri;
     }
@@ -196,6 +210,12 @@ internal sealed class TimusClient : IPlatformClient
 
         return !string.IsNullOrEmpty(stringId) &&
                int.TryParse(stringId, out id);
+    }
+
+    private RequestException Unavailable(string reason)
+    {
+        _logger.LogWarning("Submission history unavailable. Reason: {Reason}", reason);
+        return Unavailable();
     }
 
     private static RequestException Unavailable(int? retryAfterSeconds = null) =>

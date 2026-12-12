@@ -25,6 +25,7 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
     private readonly IProblemRateService _problemRateService;
     private readonly IProblemStatementParserFactory _parserFactory;
     private readonly IUnitOfWork _unitOfWork;
+    private readonly ILogger<CreateProblemHandler> _logger;
 
     public CreateProblemHandler(
         IUserRepository userRepository,
@@ -36,7 +37,8 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
         IProblemLinkService problemLinkService,
         IProblemRateService problemRateService,
         IProblemStatementParserFactory parserFactory,
-        IUnitOfWork unitOfWork)
+        IUnitOfWork unitOfWork,
+        ILogger<CreateProblemHandler> logger)
     {
         _userRepository = userRepository;
         _problemRepository = problemRepository;
@@ -48,6 +50,7 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
         _problemRateService = problemRateService;
         _parserFactory = parserFactory;
         _unitOfWork = unitOfWork;
+        _logger = logger;
     }
 
     public async Task Handle(CreateProblemCommand request, CancellationToken ct)
@@ -124,25 +127,37 @@ internal sealed class CreateProblemHandler : IRequestHandler<CreateProblemComman
         {
             parsedProblem = await parser.Parse(link, ct);
         }
-        catch (HttpRequestException)
+        catch (HttpRequestException ex)
         {
             ct.ThrowIfCancellationRequested();
+            _logger.LogWarning(
+                "Problem HTTP request failed. Platform: {Platform}; ProblemId: {ProblemId}; StatusCode: {StatusCode}; Error: {Error}; Cause: {CauseType}",
+                platform, platformProblemId, (int?)ex.StatusCode, ex.HttpRequestError,
+                ex.GetBaseException().GetType().FullName);
             throw ProblemLoadFailed();
         }
-        catch (IOException)
+        catch (IOException ex)
         {
             ct.ThrowIfCancellationRequested();
+            _logger.LogWarning("Problem download I/O failed. Platform: {Platform}; ProblemId: {ProblemId}; Cause: {CauseType}",
+                platform, platformProblemId, ex.GetBaseException().GetType().FullName);
             throw ProblemLoadFailed();
         }
         catch (OperationCanceledException) when (!ct.IsCancellationRequested)
         {
+            _logger.LogWarning("Problem request timed out or was canceled by the HTTP client. Platform: {Platform}; ProblemId: {ProblemId}",
+                platform, platformProblemId);
             throw ProblemLoadFailed();
         }
 
         ct.ThrowIfCancellationRequested();
 
         if (ProblemInvalid(parsedProblem, platformProblemId, link))
+        {
+            _logger.LogWarning("Parsed problem failed validation. Platform: {Platform}; ProblemId: {ProblemId}",
+                platform, platformProblemId);
             throw ProblemLoadFailed();
+        }
 
         return parsedProblem;
     }
