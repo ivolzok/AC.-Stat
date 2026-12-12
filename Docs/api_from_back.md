@@ -2957,3 +2957,14 @@
   "name": "bfs" 
 }
 ```
+
+# Метрики
+
+## GET    /api/v1/metrics/main
+
+200 OK
+```json
+{
+    "groupsCount": 12
+}
+```

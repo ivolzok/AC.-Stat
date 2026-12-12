@@ -26,7 +26,9 @@ using Backend.Application.Services;
 using Backend.Infrastructure.Services;
 using System.Globalization;
 using System.IdentityModel.Tokens.Jwt;
+using Backend.Application.Interfaces.Repositories.Metrics;
 using Backend.Domain.Enums;
+using Backend.Infrastructure.Repositories.Metrics;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 
@@ -98,6 +100,9 @@ static void AddRepositories(IServiceCollection services)
 
     // Solutions & Results
     services.AddScoped<ISolutionRepository, SolutionRepository>();
+
+    // Metrics
+    services.AddScoped<IMetricsRepository, MetricsRepository>();
 }
 
 static void AddServices(IServiceCollection services, IConfiguration configuration)
