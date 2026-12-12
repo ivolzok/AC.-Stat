@@ -12,6 +12,9 @@ internal class PendingRegistrationConfiguration : IEntityTypeConfiguration<Pendi
 
         builder.HasKey(x => x.Email);
 
+        builder.Property<uint>("Version")
+            .IsRowVersion();
+
         builder.Property(x => x.Email)
             .IsRequired()
             .ValueGeneratedNever();
