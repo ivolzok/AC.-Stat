@@ -30,6 +30,9 @@ internal sealed class MyProblemRepository : IMyProblemRepository
     public void Remove(MyProblem myProblem)
         => _context.MyProblems.Remove(myProblem);
 
+    public void MarkUpdated(MyProblem myProblem)
+        => _context.Entry(myProblem).Property(x => x.UpdatedAt).IsModified = true;
+
     public async Task<IReadOnlyList<MyProblemDto>> GetMyProblemsAsync(int userId, CancellationToken ct)
     {
         var rows = await _context.MyProblems.AsNoTracking().Where(x => x.UserId == userId)

@@ -21,6 +21,8 @@ internal interface IMyProblemRepository
 
     void Remove(MyProblem myProblem);
 
+    void MarkUpdated(MyProblem myProblem);
+
     Task<IReadOnlyList<MyProblemDto>> GetMyProblemsAsync(
         int userId,
         CancellationToken ct);

@@ -47,6 +47,8 @@ internal sealed class UpdateMyProblemHandler : IRequestHandler<UpdateMyProblemCo
 
         await UpdateTags(request.TagsId, myProblem, ct);
 
+        _myProblemRepository.MarkUpdated(myProblem);
+
         await _unitOfWork.SaveChangesAsync(ct);
     }
 

@@ -38,6 +38,9 @@ internal class MyProblemConfiguration : IEntityTypeConfiguration<MyProblem>
             .IsRequired()
             .HasColumnType("timestamp with time zone");
 
+        builder.Property<uint>("Version")
+            .IsRowVersion();
+
         builder.HasIndex(x => new { x.UserId, x.ProblemId })
             .IsUnique();
 
