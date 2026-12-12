@@ -5,7 +5,7 @@ namespace Backend.Application.Interfaces.Services;
 internal interface IProblemLinkService
 {
     bool TryParse(
-        string link,
+        string? link,
         out PlatformType platform,
         out int platformProblemId);
 }

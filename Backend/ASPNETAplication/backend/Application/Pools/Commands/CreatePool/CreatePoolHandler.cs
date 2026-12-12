@@ -83,7 +83,7 @@ internal sealed class CreatePoolHandler : IRequestHandler<CreatePoolCommand>
     {
         var allTagsExist = await _tagRepository.AllTagsExistAsync(tagsId, ct);
         if (!allTagsExist)
-            throw new RequestException(RequestError.Validation, "Тег не найден");
+            throw new RequestException(RequestError.Validation, "Тег не найден", field: "tagsId");
 
         var allMyProblemsExist = await _myProblemRepository.AllMyProblemsExistAsync(userId, myProblemsId, ct);
         if (!allMyProblemsExist)

@@ -31,28 +31,32 @@ internal sealed class SendConfirmationCodeHandler : IRequestHandler<SendConfirma
         var email = UserCommandValidation.NormalizeEmail(request.Email);
 
         var registration = await _registrationRepository.GetByEmailAsync(email, ct);
-        if (registration is null || registration.IsExpired())
+        var now = DateTime.UtcNow;
+
+        if (registration is null || registration.IsExpired(now))
             throw new RequestException(RequestError.NotFound, "Незавершённая регистрация не найдена");
 
-        if (!registration.CanSendCode())
+        if (!registration.CanSendCode(now))
         {
             var availableAt = registration.LastCodeSentAt!.Value
                 .AddSeconds(PendingRegistration.CodeSendIntervalSeconds);
 
             var seconds = Math.Max(
                 0,
-                (int)Math.Ceiling((availableAt - DateTime.UtcNow).TotalSeconds));
+                (int)Math.Ceiling((availableAt - now).TotalSeconds));
 
             throw new RequestException(
                 RequestError.TooManyRequests,
-                $"Повторная отправка кода доступна через {seconds} секунд");
+                $"Повторная отправка кода доступна через {seconds} секунд",
+                title: "Слишком частая отправка кода подтверждения",
+                retryAfterSeconds: seconds);
         }
 
         var code = _confirmationCodeService.GenerateCode();
 
         var codeHash = _confirmationCodeService.Hash(email, code);
 
-        registration.SetConfirmationCode(codeHash);
+        registration.SetConfirmationCode(codeHash, now);
 
         await _unitOfWork.SaveChangesAsync(ct);
 

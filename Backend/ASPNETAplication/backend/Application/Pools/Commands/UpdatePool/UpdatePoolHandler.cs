@@ -62,6 +62,8 @@ internal sealed class UpdatePoolHandler : IRequestHandler<UpdatePoolCommand>
         await UpdateTagsAsync(pool.Id, request.TagsId, ct);
         await UpdateMyProblemsAsync(pool.Id, request.MyProblemsId, ct);
 
+        _poolRepository.MarkUpdated(pool);
+
         await _unitOfWork.SaveChangesAsync(ct);
     }
 
@@ -127,7 +129,7 @@ internal sealed class UpdatePoolHandler : IRequestHandler<UpdatePoolCommand>
     {
         var allTagsExist = await _tagRepository.AllTagsExistAsync(tagsId, ct);
         if (!allTagsExist)
-            throw new RequestException(RequestError.Validation, "Тег не найден");
+            throw new RequestException(RequestError.Validation, "Тег не найден", field: "tagsId");
 
         var allMyProblemsExist = await _myProblemRepository.AllMyProblemsExistAsync(userId, myProblemsId, ct);
         if (!allMyProblemsExist)

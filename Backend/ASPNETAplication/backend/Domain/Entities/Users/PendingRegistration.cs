@@ -36,27 +36,25 @@ internal class PendingRegistration
         ExpiresAt = DateTime.UtcNow.AddHours(LifetimeHours);
     }
 
-    internal bool IsExpired()
-        => DateTime.UtcNow >= ExpiresAt;
+    internal bool IsExpired(DateTime now)
+        => now >= ExpiresAt;
 
-    internal bool CanSendCode()
-        => !IsExpired() &&
+    internal bool CanSendCode(DateTime now)
+        => !IsExpired(now) &&
            (!LastCodeSentAt.HasValue ||
-            DateTime.UtcNow >= LastCodeSentAt.Value.AddSeconds(CodeSendIntervalSeconds));
+            now >= LastCodeSentAt.Value.AddSeconds(CodeSendIntervalSeconds));
 
-    internal bool IsCodeExpired()
+    internal bool IsCodeExpired(DateTime now)
         => CodeExpiresAt.HasValue &&
-           DateTime.UtcNow >= CodeExpiresAt.Value;
+           now >= CodeExpiresAt.Value;
 
-    internal void SetConfirmationCode(string codeHash)
+    internal void SetConfirmationCode(string codeHash, DateTime now)
     {
         if (string.IsNullOrWhiteSpace(codeHash))
             throw new ArgumentException("Code hash cannot be empty");
 
-        if (!CanSendCode())
+        if (!CanSendCode(now))
             throw new InvalidOperationException("Cannot send confirmation code");
-
-        var now = DateTime.UtcNow;
 
         ConfirmationCodeHash = codeHash;
         LastCodeSentAt = now;

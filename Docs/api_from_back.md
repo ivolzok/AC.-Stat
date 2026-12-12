@@ -2,6 +2,48 @@
 
 *В этом файле json указывает, что приходит c Back части*
 
+# Общие ошибки API
+
+Ошибки, описанные в данном разделе, могут возникать при выполнении различных эндпоинтов. Они не дублируются в описании каждого эндпоинта.
+
+## 409 Conflict — конфликт конкурентного изменения данных
+
+Возникает, если данные были изменены или удалены другим запросом во время выполнения текущей операции, вследствие чего её невозможно корректно завершить.
+
+```json
+{
+  "title": "Конфликт изменения данных",
+  "status": 409,
+  "errors": {
+    "$": [
+      "Данные были изменены другим запросом. Обновите страницу и повторите операцию"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+Если причина конфликта соответствует конкретной бизнес-ошибке, предусмотренной API, Backend может вернуть соответствующий специализированный ответ.
+
+## 500 Internal Server Error — внутренняя ошибка сервера
+
+Возникает при непредвиденной ошибке Backend, в том числе при ошибке обращения к базе данных, для которой не предусмотрен отдельный HTTP-ответ.
+
+```json
+{
+  "title": "Внутренняя ошибка сервера",
+  "status": 500,
+  "errors": {
+    "$": [
+      "Произошла внутренняя ошибка сервера. Попробуйте позже"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+Технические подробности ошибки, включая сообщения исключений, SQL-запросы и StackTrace, клиенту не передаются. Информация об ошибке записывается в серверные логи.
+
 # Аутентификация и пользователь
 
 ## GET    /api/v1/auth/me — текущий пользователь (основная страница)
@@ -75,7 +117,7 @@
 400 Bad Request — невалидные поля.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "email": [
@@ -141,7 +183,7 @@
 400 Bad Request — код неверный.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "email": [
@@ -256,7 +298,7 @@
 400 Bad Request — не переданы email/password.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "email": [
@@ -335,7 +377,7 @@
 400 Bad Request — невалидные поля
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "name": [
@@ -409,7 +451,7 @@
 400 Bad Request — невалидные данные
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "platform": [
@@ -528,7 +570,7 @@
 400 Bad Request — невалидные поля.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "name": [
@@ -652,7 +694,7 @@
 400 Bad Request — невалидные поля.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "name": [
@@ -930,7 +972,7 @@
 400 Bad Request — невалидная роль.
 ```json
 {
-  "title": "Некорректная роль",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "role": [
@@ -1057,7 +1099,7 @@
 400 Bad Request — невалидные maxUses или role.
 ```json
 {
-  "title": "Некорректная роль",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "maxUses": [
@@ -1408,21 +1450,21 @@
           "contestProblemId": 1,
           "status": "success",
           "attempts": 1,
-          "solvedAfterContest": false
+          "solvedAtContest": false
         },
         {
           "contestId": 1,
           "contestProblemId": 2,
           "status": "success",
           "attempts": 3,
-          "solvedAfterContest": false
+          "solvedAtContest": false
         },
         {
           "contestId": 2,
           "contestProblemId": 3,
           "status": "success",
           "attempts": 1,
-          "solvedAfterContest": false
+          "solvedAtContest": false
         }
       ]
     },
@@ -1435,21 +1477,21 @@
           "contestProblemId": 1,
           "status": "success",
           "attempts": 2,
-          "solvedAfterContest": false
+          "solvedAtContest": false
         },
         {
           "contestId": 2,
           "contestProblemId": 3,
           "status": "success",
           "attempts": 1,
-          "solvedAfterContest": false
+          "solvedAtContest": false
         },
         {
           "contestId": 2,
           "contestProblemId": 4,
-          "status": "failed",
+          "status": "failure",
           "attempts": 1,
-          "solvedAfterContest": false
+          "solvedAtContest": false
         }
       ]
     }
@@ -1599,15 +1641,29 @@
 }
 ```
 
+503 Service Unavailable — не удалось получить или распарсить задачу по корректной ссылке, независимо от причины.
+```json
+{
+    "title": "Не удалось загрузить задачу",
+    "status": 503,
+    "errors": {
+        "$": [
+            "Не удалось загрузить задачу. Проверьте ссылку или попробуйте позже"
+        ]
+    },
+    "traceId": "..."
+}
+```
+
 400 Bad Request — невалидный link, tags или rate.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "link": [
-      "Некорректная ссылка"
-    ],
+            "Некорректная ссылка"
+        ],
     "tagsId": [
       "Необходимо выбрать хотя бы один тег",
       "Слишком много тегов (максимум 10)",
@@ -1806,7 +1862,7 @@
 400 Bad Request — невалидные поля.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "tagsId": [
@@ -1963,7 +2019,7 @@
 400 Bad Request — невалидные поля.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "name": [
@@ -1994,6 +2050,20 @@
   "errors": {
     "$": [
       "Задача не найдена в вашем архиве"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+409 Conflict
+```json
+{
+  "title": "Пулл с таким названием уже существует",
+  "status": 409,
+  "errors": {
+    "$": [
+      "Пулл с таким названием уже существует"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -2144,7 +2214,7 @@
 400 Bad Request — невалидные поля.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "name": [
@@ -2161,6 +2231,20 @@
     "myProblemsId": [
       "Задачи не могут повторяться",
       "Id задачи не может быть отрицательным"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+409 Conflict
+```json
+{
+  "title": "Пулл с таким названием уже существует",
+  "status": 409,
+  "errors": {
+    "$": [
+      "Пулл с таким названием уже существует"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -2351,14 +2435,14 @@
 }
 ```
 
-404 Not Found — пулла нет или чужой (в т.ч. если poolId не число).
+404 Not Found — пул не существует или принадлежит другому пользователю.
 ```json
 {
-  "title": "Пулл не найден в активных пуллах",
+  "title": "Контест не найден в активных пуллах",
   "status": 404,
   "errors": {
     "$": [
-      "Пулл не найден в активных пуллах"
+      "Контест не найден в активных пуллах"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -2368,7 +2452,7 @@
 400 Bad Request — невалидные поля.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "name": [
@@ -2379,10 +2463,10 @@
       "Максимальная длина 1000 символов"
     ],
     "startsAt": [
-      "Обязательное поле в формате 2025-12-10T14:30:45"
+      "Обязательное поле в формате 2025-12-10T14:30:45Z"
     ],
     "endsAt": [
-      "Обязательное поле в формате 2025-12-10T14:30:45",
+      "Обязательное поле в формате 2025-12-10T14:30:45Z",
       "Дата окончания должна быть позже даты начала"
     ],
     "pool": [
@@ -2686,7 +2770,7 @@
 400 Bad Request — невалидные поля.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "name": [
@@ -2698,10 +2782,10 @@
       "Максимальная длина 1000 символов"
     ],
     "startsAt": [
-      "Обязательное поле в формате 2025-12-10T14:30:45"
+      "Обязательное поле в формате 2025-12-10T14:30:45Z"
     ],
     "endsAt": [
-      "Обязательное поле в формате 2025-12-10T14:30:45",
+      "Обязательное поле в формате 2025-12-10T14:30:45Z",
       "Дата окончания должна быть позже даты начала"
     ]
   },
@@ -2712,11 +2796,11 @@
 409 conflict
 ```json
 {
-    "title": "Пул с таким названием уже существует",
+    "title": "Контест с таким названием уже существует",
     "status": 409,
     "errors": {
         "$": [
-            "Пул с таким названием уже существует"
+            "Контест с таким названием уже существует"
         ]
     }
 }
@@ -2871,5 +2955,16 @@
 {
   "id": 1, 
   "name": "bfs" 
+}
+```
+
+# Метрики
+
+## GET    /api/v1/metrics/main
+
+200 OK
+```json
+{
+    "groupsCount": 12
 }
 ```

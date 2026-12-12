@@ -22,4 +22,9 @@ internal interface IGroupRepository
     Task<IReadOnlyList<GroupDto>> GetUserGroupsAsync(
         int userId,
         CancellationToken ct);
+    
+    Task<GroupResultsDto> GetGroupResultsAsync(
+        int groupId,
+        DateTime nowUtc,
+        CancellationToken ct);
 }

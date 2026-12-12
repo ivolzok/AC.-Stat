@@ -10,6 +10,13 @@ internal interface IContestRepository
         int contestId,
         CancellationToken ct);
 
+    Task<ContestDetailsDto?> GetContestDetailsAsync(
+        int groupId,
+        int contestId,
+        bool isManager,
+        DateTime nowUtc,
+        CancellationToken ct);
+
     Task<bool> ExistsByNameAsync(
         int groupId,
         string name,

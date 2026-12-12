@@ -40,10 +40,10 @@ public sealed class PoolsController : ControllerBase
     {
         var command = new CreatePoolCommand(
             User.GetCurrentUserId(),
-            request.Pool.Name.Trim(),
-            request.Pool.Description.Trim(),
-            request.Pool.TagsId,
-            request.Pool.MyProblemsId);
+            request.Name.Trim(),
+            request.Description.Trim(),
+            request.TagsId,
+            request.MyProblemsId);
 
         await _sender.Send(command, ct);
 
@@ -72,10 +72,10 @@ public sealed class PoolsController : ControllerBase
         var command = new UpdatePoolCommand(
             User.GetCurrentUserId(),
             poolId,
-            request.Pool.Name.Trim(),
-            request.Pool.Description.Trim(),
-            request.Pool.TagsId,
-            request.Pool.MyProblemsId);
+            request.Name.Trim(),
+            request.Description.Trim(),
+            request.TagsId,
+            request.MyProblemsId);
 
         await _sender.Send(command, ct);
 

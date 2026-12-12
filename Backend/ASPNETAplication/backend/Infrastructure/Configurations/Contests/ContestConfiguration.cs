@@ -18,6 +18,9 @@ internal class ContestConfiguration : IEntityTypeConfiguration<Contest>
 
         builder.HasKey(x => x.Id);
 
+        builder.Property<uint>("Version")
+            .IsRowVersion();
+
         builder.Property(x => x.Id)
             .ValueGeneratedOnAdd();
 
@@ -54,6 +57,6 @@ internal class ContestConfiguration : IEntityTypeConfiguration<Contest>
         builder.HasOne<Group>()
             .WithMany()
             .HasForeignKey(x => x.GroupId)
-            .OnDelete(DeleteBehavior.Restrict);
+            .OnDelete(DeleteBehavior.Cascade);
     }
 }

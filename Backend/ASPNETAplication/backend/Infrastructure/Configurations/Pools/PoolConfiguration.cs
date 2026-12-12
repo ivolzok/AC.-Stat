@@ -13,6 +13,9 @@ internal class PoolConfiguration : IEntityTypeConfiguration<Pool>
 
         builder.HasKey(x => x.Id);
 
+        builder.Property<uint>("Version")
+            .IsRowVersion();
+
         builder.Property(x => x.Id)
             .ValueGeneratedOnAdd();
 

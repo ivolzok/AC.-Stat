@@ -38,7 +38,8 @@ internal sealed class CreateInvitationHandler : IRequestHandler<CreateInvitation
             throw new RequestException(RequestError.Forbidden, "Недостаточно прав для создания инвайт-ссылки");
 
         if (request.MaxUses <= 0)
-            throw new RequestException(RequestError.Validation, "Поле должно быть положительным числом");
+            throw new RequestException(RequestError.Validation, 
+                "Поле должно быть положительным числом", field: "maxUses");
 
         var role = GroupCommandValidation.ParseRole(request.Role?.Trim());
 

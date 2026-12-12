@@ -39,14 +39,16 @@ internal sealed class ConfirmRegistrationHandler : IRequestHandler<ConfirmRegist
             throw new RequestException(RequestError.Conflict, "Аккаунт с этой почтой уже существует");
 
         var registration = await _registrationRepository.GetByEmailAsync(email, ct);
-        if (registration is null || registration.IsExpired())
+        var now = DateTime.UtcNow;
+
+        if (registration is null || registration.IsExpired(now))
             throw new RequestException(RequestError.NotFound, "Незавершённая регистрация не найдена");
 
         var codeHash = registration.ConfirmationCodeHash;
         if (codeHash is null)
             throw new RequestException(RequestError.Validation, "Код подтверждения не был отправлен");
 
-        if (registration.IsCodeExpired())
+        if (registration.IsCodeExpired(now))
             throw new RequestException(RequestError.Gone, "Срок годности кода истек");
 
         var isPasswordValid = _passwordHasher.Verify(request.Password, registration.PasswordHash);

@@ -28,6 +28,9 @@ internal class UserLinkConfiguration : IEntityTypeConfiguration<UserLink>
         builder.Property(x => x.LastSubmissionId)
             .IsRequired();
 
+        builder.Property<uint>("Version")
+            .IsRowVersion();
+
         builder.HasIndex(x => new { x.UserId, x.Platform })
             .IsUnique();
 

@@ -28,12 +28,14 @@ internal class Problem
         string statement,
         int rate)
     {
-        Validate(platformProblemId, platform, name.Trim(), link.Trim(), statement, rate);
+        name = name?.Trim();
+        link = link?.Trim();
+        Validate(platformProblemId, platform, name, link, statement, rate);
 
         PlatformProblemId = platformProblemId;
         Platform = platform;
-        Name = name.Trim();
-        Link = link.Trim();
+        Name = name;
+        Link = link;
         Statement = statement;
         Rate = rate;
         CreatedAt = DateTime.UtcNow;

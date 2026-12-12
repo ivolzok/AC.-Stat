@@ -85,13 +85,14 @@ internal sealed class CreateContestHandler : IRequestHandler<CreateContestComman
         IReadOnlyDictionary<int, int> pointsById)
     {
         if (pool.MyProblems.Count == 0)
-            throw new RequestException(RequestError.Validation, "Нельзя создать контест из пустого пулла");
+            throw new RequestException(RequestError.Validation, 
+                "Нельзя создать контест из пустого пулла", field: "pool.problems");
 
         if (pointsById.Count != pool.MyProblems.Count ||
             pool.MyProblems.Any(problem => !pointsById.ContainsKey(problem.Id)))
         {
             throw new RequestException(RequestError.Validation,
-                "Список задач должен полностью соответствовать выбранному пуллу");
+                "Список задач должен полностью соответствовать выбранному пуллу", field: "pool.problems");
         }
     }
 

@@ -24,15 +24,18 @@ internal class UserConfiguration
 
         builder.Property(x => x.Name)
             .HasMaxLength(150)
-            .IsRequired();
+            .IsRequired()
+            .IsConcurrencyToken();
 
         builder.Property(x => x.Organization)
             .HasMaxLength(150)
-            .IsRequired();
+            .IsRequired()
+            .IsConcurrencyToken();
 
         builder.Property(x => x.Status)
             .IsRequired()
-            .HasConversion<int>();
+            .HasConversion<int>()
+            .IsConcurrencyToken();
 
         builder.Property(x => x.LastActivityDate)
             .IsRequired()

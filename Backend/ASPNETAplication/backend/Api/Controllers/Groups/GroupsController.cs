@@ -9,6 +9,7 @@ using Backend.Application.Groups.Commands.JoinGroup;
 using Backend.Application.Groups.Commands.UpdateGroup;
 using Backend.Application.Groups.Commands.UpdateMemberRole;
 using Backend.Application.Groups.Queries.GetGroup;
+using Backend.Application.Groups.Queries.GetGroupResults;
 using Backend.Application.Groups.Queries.GetGroups;
 using Backend.Application.Groups.Queries.GetInvitations;
 using Backend.Application.Groups.Queries.GetMembers;
@@ -218,5 +219,17 @@ public sealed class GroupsController : ControllerBase
         {
             message = "Вы присоединились к группе"
         });
+    }
+    
+    [HttpGet("{groupId:int}/results")]
+    public async Task<IActionResult> GetGroupResults(
+        [FromRoute] int groupId,
+        CancellationToken ct)
+    {
+        var query = new GetGroupResultsQuery(User.GetCurrentUserId(), groupId);
+
+        var response = await _sender.Send(query, ct);
+
+        return Ok(response);
     }
 }
