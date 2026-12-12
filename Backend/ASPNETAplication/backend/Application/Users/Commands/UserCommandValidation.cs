@@ -101,16 +101,18 @@ internal static class UserCommandValidation
         var pattern = platform switch
         {
             PlatformType.Timus =>
-                @"\Ahttps://acm\.timus\.ru/author\.aspx\?id=[1-9][0-9]*\z",
+                @"\Ahttps://acm\.timus\.ru/author\.aspx\?id=(?<id>[1-9][0-9]*)\z",
 
             PlatformType.Acmp =>
-                @"\Ahttps://acmp\.ru/\?main=user&id=[1-9][0-9]*\z",
+                @"\Ahttps://acmp\.ru/\?main=user&id=(?<id>[1-9][0-9]*)\z",
 
             _ => throw new RequestException(RequestError.Validation, 
                 "Недопустимая платформа", field: "platform")
         };
 
-        if (!Regex.IsMatch(link, pattern))
+        var match = Regex.Match(link, pattern);
+
+        if (!match.Success || !int.TryParse(match.Groups["id"].Value, out _))
             throw new RequestException(RequestError.Validation, 
                 "Неверная ссылка", field: "link");
     }

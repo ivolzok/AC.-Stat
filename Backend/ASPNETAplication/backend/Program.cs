@@ -1,4 +1,5 @@
 using Backend.Api.Errors;
+using Backend.Api.Swagger;
 using Backend.Application.Interfaces.Parsers;
 using Backend.Infrastructure.ExternalServices;
 using Backend.Application.Interfaces.Repositories;
@@ -31,6 +32,7 @@ using Backend.Domain.Enums;
 using Backend.Infrastructure.Repositories.Metrics;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -42,9 +44,20 @@ AddJwtAuthentication(builder.Services, builder.Configuration);
 AddRateLimiting(builder.Services);
 AddControllers(builder.Services);
 
+if (builder.Environment.IsDevelopment())
+    AddSwagger(builder.Services);
+
 var app = builder.Build();
 
 UseErrorHandling(app);
+
+if (app.Environment.IsDevelopment())
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "AC Stats API v1"));
+}
+
 app.UseRouting();
 app.UseAuthentication();
 app.UseAuthorization();
@@ -329,6 +342,29 @@ static void AddRateLimiting(IServiceCollection services)
                     QueueProcessingOrder = QueueProcessingOrder.OldestFirst,
                     AutoReplenishment = true
                 })));
+}
+
+static void AddSwagger(IServiceCollection services)
+{
+    services.AddEndpointsApiExplorer();
+    services.AddSwaggerGen(options =>
+    {
+        options.SwaggerDoc("v1", new OpenApiInfo
+        {
+            Title = "AC Stats API",
+            Version = "v1"
+        });
+
+        options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+        {
+            Type = SecuritySchemeType.Http,
+            Scheme = "bearer",
+            BearerFormat = "JWT",
+            Description = "Введите JWT без префикса Bearer."
+        });
+
+        options.OperationFilter<BearerSecurityOperationFilter>();
+    });
 }
 
 static void AddControllers(IServiceCollection services)

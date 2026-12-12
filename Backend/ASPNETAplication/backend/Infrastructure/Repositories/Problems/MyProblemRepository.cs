@@ -55,7 +55,7 @@ internal sealed class MyProblemRepository : IMyProblemRepository
     public async Task<MyProblemDetailsDto?> GetMyProblemDetailsAsync(int userId, int myProblemId, CancellationToken ct)
     {
         var row = await _context.MyProblems.AsNoTracking().Where(x => x.UserId == userId && x.Id == myProblemId)
-            .AsSplitQuery()
+            .AsSingleQuery()
             .Select(x => new
             {
                 x.Id, x.Rate,
