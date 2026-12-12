@@ -18,6 +18,39 @@ internal sealed class ContestRepository : IContestRepository
     public Task<Contest?> GetByIdAsync(int groupId, int contestId, CancellationToken ct)
         => _context.Contests.AsTracking().SingleOrDefaultAsync(x => x.GroupId == groupId && x.Id == contestId, ct);
 
+    public async Task<ContestDetailsDto?> GetContestDetailsAsync(
+        int groupId, int contestId, bool isManager, DateTime nowUtc, CancellationToken ct)
+    {
+        var contest = await _context.Contests.AsNoTracking()
+            .Where(x => x.GroupId == groupId && x.Id == contestId)
+            .AsSingleQuery()
+            .Select(x => new
+            {
+                x.Id, x.Name, x.Description, x.StartsAt, x.EndsAt,
+                ProblemsCount = _context.ContestProblems.Count(p => p.ContestId == x.Id),
+                Problems = (from contestProblem in _context.ContestProblems
+                            join problem in _context.Problems on contestProblem.ProblemId equals problem.Id
+                            where contestProblem.ContestId == x.Id && (isManager || x.StartsAt <= nowUtc)
+                            orderby contestProblem.Position
+                            select new
+                            {
+                                contestProblem.Id, contestProblem.Position, contestProblem.Rate,
+                                contestProblem.Tags, contestProblem.Points,
+                                ProblemId = problem.Id, problem.Name, problem.Link, problem.Platform
+                            }).ToList()
+            }).SingleOrDefaultAsync(ct);
+
+        if (contest is null) return null;
+
+        var problems = contest.Problems.Select(x => new ContestProblemDto(
+            x.Id, ContestProblemLetter.FromPosition(x.Position),
+            new ContestProblemInfoDto(x.ProblemId, x.Name, x.Link, x.Platform.ToString().ToLowerInvariant()),
+            x.Rate, x.Tags, x.Points)).ToList();
+
+        return new ContestDetailsDto(contest.Id, contest.Name, contest.Description,
+            contest.StartsAt, contest.EndsAt, contest.ProblemsCount, problems);
+    }
+
     public Task<bool> ExistsByNameAsync(int groupId, string name, int? excludedContestId, CancellationToken ct)
     {
         var query = _context.Contests.Where(x => x.GroupId == groupId && x.Name == name);

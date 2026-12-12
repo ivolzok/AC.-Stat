@@ -9,16 +9,11 @@ internal interface IContestProblemRepository
         ContestProblem contestProblem,
         CancellationToken ct);
 
-    Task<int> CountByContestIdAsync(
-        int contestId,
-        CancellationToken ct);
-
-    Task<IReadOnlyList<ContestProblemDto>> GetContestProblemsAsync(
-        int contestId,
-        CancellationToken ct);
-
-    Task<ContestProblemDetailsDto?> GetProblemDetailsAsync(
+    Task<(bool CanViewProblems, ContestProblemDetailsDto? Problem)?> GetProblemDetailsAsync(
+        int groupId,
         int contestId,
         int contestProblemId,
+        bool isManager,
+        DateTime nowUtc,
         CancellationToken ct);
 }

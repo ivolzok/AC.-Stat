@@ -21,46 +21,38 @@ internal sealed class ContestProblemRepository : IContestProblemRepository
         _context.ContestProblems.Add(contestProblem);
     }
 
-    public Task<int> CountByContestIdAsync(int contestId, CancellationToken ct)
-        => _context.ContestProblems.CountAsync(x => x.ContestId == contestId, ct);
-
-    public async Task<IReadOnlyList<ContestProblemDto>> GetContestProblemsAsync(int contestId, CancellationToken ct)
+    public async Task<(bool CanViewProblems, ContestProblemDetailsDto? Problem)?> GetProblemDetailsAsync(
+        int groupId, int contestId, int contestProblemId, bool isManager, DateTime nowUtc, CancellationToken ct)
     {
-        var rows = await (from contestProblem in _context.ContestProblems.AsNoTracking()
-                          join problem in _context.Problems.AsNoTracking() on contestProblem.ProblemId equals problem.Id
-                          where contestProblem.ContestId == contestId
-                          orderby contestProblem.Position
-                          select new
-                          {
-                              contestProblem.Id, contestProblem.Position, contestProblem.Rate,
-                              contestProblem.Tags, contestProblem.Points,
-                              ProblemId = problem.Id, problem.Name, problem.Link, problem.Platform
-                          }).ToListAsync(ct);
+        var contest = await _context.Contests.AsNoTracking()
+            .Where(x => x.GroupId == groupId && x.Id == contestId)
+            .AsSingleQuery()
+            .Select(x => new
+            {
+                x.Id,
+                CanViewProblems = isManager || x.StartsAt <= nowUtc,
+                Problems = (from contestProblem in _context.ContestProblems
+                            join problem in _context.Problems on contestProblem.ProblemId equals problem.Id
+                            where contestProblem.ContestId == x.Id && contestProblem.Id == contestProblemId
+                                  && (isManager || x.StartsAt <= nowUtc)
+                            select new
+                            {
+                                contestProblem.Id, contestProblem.Position, contestProblem.Rate,
+                                contestProblem.Tags, contestProblem.Points,
+                                ProblemId = problem.Id, problem.Name, problem.Link, problem.Platform, problem.Statement
+                            }).ToList()
+            }).SingleOrDefaultAsync(ct);
 
-        return rows.Select(x => new ContestProblemDto(x.Id, ContestProblemLetter.FromPosition(x.Position),
-            new ContestProblemInfoDto(x.ProblemId, x.Name, x.Link, x.Platform.ToString().ToLowerInvariant()),
-            x.Rate, x.Tags, x.Points)).ToList();
-    }
+        if (contest is null) return null;
+        if (!contest.CanViewProblems) return (false, null);
 
-    public async Task<ContestProblemDetailsDto?> GetProblemDetailsAsync
-        (int contestId, int contestProblemId, CancellationToken ct)
-    {
-        var row = await (from contestProblem in _context.ContestProblems.AsNoTracking()
-                         join problem in _context.Problems.AsNoTracking() on contestProblem.ProblemId equals problem.Id
-                         where contestProblem.ContestId == contestId && contestProblem.Id == contestProblemId
-                         select new
-                         {
-                             contestProblem.Id, contestProblem.Position, contestProblem.Rate,
-                             contestProblem.Tags, contestProblem.Points,
-                             ProblemId = problem.Id, problem.Name, problem.Link, problem.Platform, problem.Statement
-                         }).SingleOrDefaultAsync(ct);
+        var row = contest.Problems.SingleOrDefault();
+        if (row is null) return (true, null);
 
-        return row is null 
-            ? null 
-            : new ContestProblemDetailsDto(row.Id,
+        return (true, new ContestProblemDetailsDto(row.Id,
             ContestProblemLetter.FromPosition(row.Position),
             new ContestProblemStatementDto(row.ProblemId, row.Name, row.Link,
                 row.Platform.ToString().ToLowerInvariant(), row.Statement),
-            row.Rate, row.Tags, row.Points);
+            row.Rate, row.Tags, row.Points));
     }
 }
