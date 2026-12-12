@@ -55,6 +55,24 @@ internal sealed class UnitOfWork : IUnitOfWork
                     throw;
             }
         }
+        catch (DbUpdateException ex)
+            when (ex.InnerException is PostgresException postgresException
+                  && postgresException.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+        {
+            switch (postgresException.ConstraintName)
+            {
+                case "FK_Invitations_Groups_GroupId":
+                case "FK_UserToGroups_Groups_GroupId":
+                case "FK_Contests_Groups_GroupId":
+                case "FK_TagToMyProblems_MyProblems_MyProblemId":
+                case "FK_MyProblemToPools_MyProblems_MyProblemId":
+                case "FK_MyProblemToPools_Pools_PoolId":
+                case "FK_TagToPools_Pools_PoolId":
+                    throw CreateConcurrencyException();
+                default:
+                    throw;
+            }
+        }
     }
 
     private static RequestException CreateConcurrencyException()

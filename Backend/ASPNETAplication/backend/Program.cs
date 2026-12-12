@@ -51,8 +51,10 @@ app.Run();
 
 static void AddDatabase(IServiceCollection services, IConfiguration configuration)
 {
+    var connectionString = DatabaseConnectionString.Build(configuration);
+
     services.AddDbContext<AppDbContext>(options =>
-        options.UseNpgsql(configuration.GetConnectionString("DefaultConnection")));
+        options.UseNpgsql(connectionString));
 
     services.AddScoped<IUnitOfWork, UnitOfWork>();
 }
