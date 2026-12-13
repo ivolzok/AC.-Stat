@@ -35,7 +35,7 @@ internal sealed class JoinGroupHandler : IRequestHandler<JoinGroupCommand>
             throw new RequestException(RequestError.Validation, "Некорректная инвайт-ссылка");
 
         var invitation = await _invitationRepository.GetByTokenAsync(token, ct);
-        if (invitation is null)
+        if (invitation is null || !invitation.IsActive())
             throw new RequestException(RequestError.NotFound, "Инвайт-ссылка не найдена");
 
         var groupExists = await _groupRepository.ExistsAsync(invitation.GroupId, ct);
@@ -46,9 +46,6 @@ internal sealed class JoinGroupHandler : IRequestHandler<JoinGroupCommand>
         if (memberExists)
             throw new RequestException(RequestError.Conflict, "Вы уже состоите в этой группе");
 
-        if (!invitation.IsActive())
-            throw new RequestException(RequestError.Gone, "Лимит использований приглашения исчерпан");
-
         var member = new UserToGroup(
             request.UserId,
             invitation.GroupId,
@@ -57,6 +54,9 @@ internal sealed class JoinGroupHandler : IRequestHandler<JoinGroupCommand>
         _memberRepository.Add(member, ct);
 
         invitation.IncrementUses();
+
+        if (!invitation.IsActive())
+            _invitationRepository.Remove(invitation);
 
         await _unitOfWork.SaveChangesAsync(ct);
     }

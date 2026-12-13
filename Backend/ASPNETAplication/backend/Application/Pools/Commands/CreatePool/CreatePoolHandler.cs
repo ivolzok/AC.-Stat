@@ -72,7 +72,7 @@ internal sealed class CreatePoolHandler : IRequestHandler<CreatePoolCommand>
     {
         var isTeacher = await _userRepository.IsTeacherAsync(userId, ct);
         if (!isTeacher)
-            throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к пуллам");
+            throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к пулам");
     }
 
     private async Task CheckReferencesAsync(

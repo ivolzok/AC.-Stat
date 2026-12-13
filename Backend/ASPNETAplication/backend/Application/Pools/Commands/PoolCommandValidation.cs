@@ -9,7 +9,7 @@ internal static class PoolCommandValidation
     {
         if (string.IsNullOrWhiteSpace(name))
             throw new RequestException(RequestError.Validation, 
-                "Имя пулла не может быть пустым", field: "name");
+                "Имя пула не может быть пустым", field: "name");
 
         if (name.Length > Pool.MaxNameLength)
             throw new RequestException(RequestError.Validation,
@@ -17,7 +17,7 @@ internal static class PoolCommandValidation
 
         if (description is null)
             throw new RequestException(RequestError.Validation, 
-                "Описание пулла должно быть указано", field: "description");
+                "Описание пула должно быть указано", field: "description");
 
         if (description.Length > Pool.MaxDescriptionLength)
             throw new RequestException(RequestError.Validation,

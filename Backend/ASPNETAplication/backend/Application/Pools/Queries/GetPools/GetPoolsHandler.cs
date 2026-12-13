@@ -21,7 +21,7 @@ internal sealed class GetPoolsHandler : IRequestHandler<GetPoolsQuery, IReadOnly
     {
         var isTeacher = await _userRepository.IsTeacherAsync(request.UserId, ct);
         if (!isTeacher)
-            throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к пуллам");
+            throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к пулам");
 
         return await _poolRepository.GetUserPoolsAsync(request.UserId, ct);
     }

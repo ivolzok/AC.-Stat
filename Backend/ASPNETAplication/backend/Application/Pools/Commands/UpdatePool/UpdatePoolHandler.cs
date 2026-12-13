@@ -49,7 +49,7 @@ internal sealed class UpdatePoolHandler : IRequestHandler<UpdatePoolCommand>
 
         var pool = await _poolRepository.GetByIdAsync(request.UserId, request.PoolId, ct);
         if (pool is null)
-            throw new RequestException(RequestError.NotFound, "Пулл не найден в ваших пуллах");
+            throw new RequestException(RequestError.NotFound, "Пул не найден в ваших пулах");
         
         var exists = await _poolRepository.ExistsByNameAsync(request.UserId, name, pool.Id, ct);
         if (exists)
@@ -118,7 +118,7 @@ internal sealed class UpdatePoolHandler : IRequestHandler<UpdatePoolCommand>
     {
         var isTeacher = await _userRepository.IsTeacherAsync(userId, ct);
         if (!isTeacher)
-            throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к пуллам");
+            throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к пулам");
     }
 
     private async Task CheckReferencesAsync(
