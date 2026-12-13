@@ -21,11 +21,11 @@ internal sealed class GetPoolHandler : IRequestHandler<GetPoolQuery, PoolDetails
     {
         var isTeacher = await _userRepository.IsTeacherAsync(request.UserId, ct);
         if (!isTeacher)
-            throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к пуллам");
+            throw new RequestException(RequestError.Forbidden, "Недостаточно прав для доступа к пулам");
 
         var pool = await _poolRepository.GetPoolDetailsAsync(request.UserId, request.PoolId, ct);
         if (pool is null)
-            throw new RequestException(RequestError.NotFound, "Пулл не найден в ваших пуллах");
+            throw new RequestException(RequestError.NotFound, "Пул не найден в ваших пулах");
 
         return pool;
     }

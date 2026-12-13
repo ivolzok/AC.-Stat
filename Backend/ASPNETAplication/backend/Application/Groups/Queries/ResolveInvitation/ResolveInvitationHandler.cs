@@ -31,11 +31,8 @@ internal sealed class ResolveInvitationHandler : IRequestHandler<ResolveInvitati
             throw new RequestException(RequestError.Validation, "Некорректная инвайт-ссылка");
 
         var invitation = await _invitationRepository.GetByTokenAsync(token, ct);
-        if (invitation is null)
+        if (invitation is null || !invitation.IsActive())
             throw new RequestException(RequestError.NotFound, "Инвайт-ссылка не найдена");
-
-        if (!invitation.IsActive())
-            throw new RequestException(RequestError.Gone, "Лимит использований приглашения исчерпан");
 
         var group = await _groupRepository.GetByIdAsync(invitation.GroupId, ct);
         if (group is null)

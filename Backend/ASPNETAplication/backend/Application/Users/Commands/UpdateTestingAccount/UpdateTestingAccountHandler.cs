@@ -31,9 +31,8 @@ internal sealed class UpdateTestingAccountHandler : IRequestHandler<UpdateTestin
     {
         var platform = UserCommandValidation.ParsePlatform(request.Platform);
 
-        var link = request.Link?.Trim() ?? string.Empty;
-
-        UserCommandValidation.ValidateAccountLink(platform, link);
+        var link = UserCommandValidation.NormalizeAccountLink(
+            platform, request.Link?.Trim() ?? string.Empty);
 
         var user = await _userRepository.GetByIdAsync(request.CurrentUserId, ct);
         if (user is null)

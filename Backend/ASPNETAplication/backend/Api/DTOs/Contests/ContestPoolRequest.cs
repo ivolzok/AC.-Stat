@@ -5,7 +5,7 @@ namespace Backend.Api.DTOs.Contests;
 public sealed class ContestPoolRequest : IValidatableObject
 {
     [Required(ErrorMessage = "Обязательное поле")]
-    [Range(1, int.MaxValue, ErrorMessage = "Id пулла должен быть положительным числом")]
+    [Range(1, int.MaxValue, ErrorMessage = "Id пула должен быть положительным числом")]
     public int? Id { get; init; }
 
     [Required(ErrorMessage = "Обязательное поле")]

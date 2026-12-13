@@ -27,7 +27,7 @@ internal static class GroupCommandValidation
 
     internal static GroupRoleType ParseRole(string role)
     {
-        return role switch
+        return role?.Trim().ToLowerInvariant() switch
         {
             "student" => GroupRoleType.Student,
             "manager" => GroupRoleType.Manager,

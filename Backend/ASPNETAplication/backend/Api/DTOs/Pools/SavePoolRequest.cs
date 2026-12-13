@@ -8,7 +8,7 @@ public sealed class SavePoolRequest : IValidatableObject
     [Required(ErrorMessage = "Имя не может быть пустым")]
     public string Name { get; init; } = null!;
 
-    [Required(AllowEmptyStrings = true, ErrorMessage = "Описание пулла должно быть указано")]
+    [Required(AllowEmptyStrings = true, ErrorMessage = "Описание пула должно быть указано")]
     public string Description { get; init; } = null!;
 
     [Required(ErrorMessage = "Необходимо указать теги")]

@@ -92,7 +92,7 @@ internal static class UserCommandValidation
         };
     }
     
-    internal static void ValidateAccountLink(PlatformType platform, string link)
+    internal static string NormalizeAccountLink(PlatformType platform, string link)
     {
         if (string.IsNullOrWhiteSpace(link))
             throw new RequestException(RequestError.Validation, 
@@ -104,7 +104,7 @@ internal static class UserCommandValidation
                 @"\Ahttps://acm\.timus\.ru/author\.aspx\?id=(?<id>[1-9][0-9]*)\z",
 
             PlatformType.Acmp =>
-                @"\Ahttps://acmp\.ru/\?main=user&id=(?<id>[1-9][0-9]*)\z",
+                @"\Ahttps://acmp\.ru/(?:index\.asp)?\?main=user&id=(?<id>[1-9][0-9]*)\z",
 
             _ => throw new RequestException(RequestError.Validation, 
                 "Недопустимая платформа", field: "platform")
@@ -115,5 +115,9 @@ internal static class UserCommandValidation
         if (!match.Success || !int.TryParse(match.Groups["id"].Value, out _))
             throw new RequestException(RequestError.Validation, 
                 "Неверная ссылка", field: "link");
+
+        return platform == PlatformType.Acmp
+            ? $"https://acmp.ru/?main=user&id={match.Groups["id"].Value}"
+            : link;
     }
 }

@@ -52,7 +52,7 @@ internal sealed class CreateContestHandler : IRequestHandler<CreateContestComman
 
         var pool = await _poolRepository.GetPoolDetailsAsync(request.UserId, request.PoolId, ct);
         if (pool is null)
-            throw new RequestException(RequestError.NotFound, "Пулл не найден в ваших пуллах");
+            throw new RequestException(RequestError.NotFound, "Пул не найден в ваших пулах");
 
         var pointsById = request.Problems.ToDictionary(problem => problem.MyProblemId, problem => problem.Points);
         ValidatePoolProblems(pool, pointsById);
@@ -86,13 +86,13 @@ internal sealed class CreateContestHandler : IRequestHandler<CreateContestComman
     {
         if (pool.MyProblems.Count == 0)
             throw new RequestException(RequestError.Validation, 
-                "Нельзя создать контест из пустого пулла", field: "pool.problems");
+                "Нельзя создать контест из пустого пула", field: "pool.problems");
 
         if (pointsById.Count != pool.MyProblems.Count ||
             pool.MyProblems.Any(problem => !pointsById.ContainsKey(problem.Id)))
         {
             throw new RequestException(RequestError.Validation,
-                "Список задач должен полностью соответствовать выбранному пуллу", field: "pool.problems");
+                "Список задач должен полностью соответствовать выбранному пулу", field: "pool.problems");
         }
     }
 

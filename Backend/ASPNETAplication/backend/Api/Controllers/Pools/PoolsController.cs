@@ -49,7 +49,7 @@ public sealed class PoolsController : ControllerBase
 
         return StatusCode(StatusCodes.Status201Created, new
         {
-            message = "Пулл создан"
+            message = "Пул создан"
         });
     }
 
@@ -81,7 +81,7 @@ public sealed class PoolsController : ControllerBase
 
         return Ok(new
         {
-            message = "Пулл изменен"
+            message = "Пул изменен"
         });
     }
 
@@ -94,7 +94,7 @@ public sealed class PoolsController : ControllerBase
 
         return Ok(new
         {
-            message = "Пулл удалён"
+            message = "Пул удалён"
         });
     }
 }
