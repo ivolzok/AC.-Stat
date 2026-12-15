@@ -1,7 +1,48 @@
-**Api между front и back частью в стиле rest api.**
+**Api между front и back частью**
 
 *В этом файле json указывает, что приходит c Back части*
-*При методе PATCH отправляются только изменнеые строки*
+
+# Общие ошибки API
+
+Ошибки, описанные в данном разделе, могут возникать при выполнении различных эндпоинтов. Они не дублируются в описании каждого эндпоинта.
+
+## 409 Conflict — конфликт конкурентного изменения данных
+
+Возникает, если данные были изменены или удалены другим запросом во время выполнения текущей операции, вследствие чего её невозможно корректно завершить.
+
+```json
+{
+  "title": "Конфликт изменения данных",
+  "status": 409,
+  "errors": {
+    "$": [
+      "Данные были изменены другим запросом. Обновите страницу и повторите операцию"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+Если причина конфликта соответствует конкретной бизнес-ошибке, предусмотренной API, Backend может вернуть соответствующий специализированный ответ.
+
+## 500 Internal Server Error — внутренняя ошибка сервера
+
+Возникает при непредвиденной ошибке Backend, в том числе при ошибке обращения к базе данных, для которой не предусмотрен отдельный HTTP-ответ.
+
+```json
+{
+  "title": "Внутренняя ошибка сервера",
+  "status": 500,
+  "errors": {
+    "$": [
+      "Произошла внутренняя ошибка сервера. Попробуйте позже"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+Технические подробности ошибки, включая сообщения исключений, SQL-запросы и StackTrace, клиенту не передаются. Информация об ошибке записывается в серверные логи.
 
 # Аутентификация и пользователь
 
@@ -24,34 +65,27 @@
 200 OK
 ```json
 {
-    "user":
-    {
-        "id": 42,
-        "email": "example@gmail.com",
-        "is_verified": true,
-        "name": "Ivan",
-        "organization": "УрФУ",
-        "status": "teacher"
-    }
+  "id": 42,
+  "email": "example@gmail.com",
+  "name": "Ivan",
+  "organization": "УрФУ",
+  "status": "teacher"
 }
 ```
 
 ## POST   /api/v1/auth/register — регистрация.
 
-400 Bad Request — невалидные поля или поле, отсутствующее в DTO.
+400 Bad Request — невалидные поля.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "email": [
-      "Invalid email"
+      "Неверный формат"
     ],
     "password": [
-      "Password must be at least 8 characters"
-    ],
-    "isAdmin": [
-      "field not supported"
+      "Пароль должен иметь не мении 8 символов"
     ]
   }
 }
@@ -60,62 +94,11 @@
 409 Conflict — email уже зарегистрирован и подтверждён.
 ```json
 {
-  "title": "This email is already registered",
+  "title": "Аккаунт с этой почтой уже существует",
   "status": 409,
   "errors": {
     "$": [
-      "This email is already registered"
-    ]
-  },
-  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-}
-```
-
-201 Created - добавить заголовок Location: /api/v1/users/{id}
-```json
-{
-    "message": "User registered successfully."
-}
-```
-
-## POST   /api/v1/auth/register/confirmation — Отправить код подтверждения на почту
-
-400 Bad Request — поле, отсутствующее в DTO.
-```json
-{
-  "title": "One or more validation errors occurred.",
-  "status": 400,
-  "errors": {
-    "isAdmin": [
-      "field not supported"
-    ]
-  },
-  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-}
-```
-
-404 Not Found — user не существует.
-```json
-{
-  "title": "User not found",
-  "status": 404,
-  "errors": {
-    "$": [
-      "User not found"
-    ]
-  },
-  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-}
-```
-
-409 Conflict — пользователь уже подтверждён, код не нужен.
-```json
-{
-  "title": "Email is already verified",
-  "status": 409,
-  "errors": {
-    "$": [
-      "Email is already verified"
+      "Аккаунт с этой почтой уже существует"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -125,62 +108,150 @@
 200 OK
 ```json
 {
-    "message": "Verification code sent to example@gmail.com"
+    "message": "Для завершения регистрации подтвердите почту"
+}
+```
+
+## POST   /api/v1/auth/register/confirmation — Отправить код подтверждения на почту
+
+400 Bad Request — невалидные поля.
+```json
+{
+  "title": "Ошибка валидации",
+  "status": 400,
+  "errors": {
+    "email": [
+      "Поле обязательно",
+      "неверный формат"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+404 Not Found — нет записи для подтверждения.
+```json
+{
+  "title": "Незавершённая регистрация не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Незавершённая регистрация не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+429 Too Many Requests — не истёк минимальный интервал между отправками кодов.
+```json
+{
+  "title": "Слишком частая отправка кода подтверждения",
+  "status": 429,
+  "errors": {
+    "$": [
+      "Повторная отправка кода доступна через 35 секунд"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+503 Service Unavailable - не удалось отправить код на почту
+```json
+{
+  "title": "Не удалось отправить код подтверждения",
+  "status": 503,
+  "errors": {
+    "$": [
+      "Не удалось отправить код подтверждения. Попробуйте позже"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+200 OK
+```json
+{
+    "message": "Код подтверждения отправлен на example@gmail.com"
 }
 ```
 
 ## POST   /api/v1/auth/register/confirmation-code — Ввести код подтверждения с почты
 
-400 Bad Request — поле, отсутствующее в DTO.
-```json
-{
-  "title": "One or more validation errors occurred.",
-  "status": 400,
-  "errors": {
-    "isAdmin": [
-      "field not supported"
-    ]
-  },
-  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-}
-```
-
 400 Bad Request — код неверный.
 ```json
 {
-  "title": "Invalid verification code",
+  "title": "Ошибка валидации",
+  "status": 400,
+  "errors": {
+    "email": [
+      "Обязательное поле",
+      "Неверный формат"
+    ],
+    "password": [
+      "Обязательное поле"
+    ],
+    "code": [
+      "Обязательное поле",
+      "Некорректный формат кода"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+400 Bad Request — неверный пароль или код подтверждения.
+```json
+{
+  "title": "Неверный пароль или код подтверждения",
   "status": 400,
   "errors": {
     "$": [
-      "Invalid verification code"
+      "Неверный пароль или код подтверждения"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-404 Not Found — user не существует.
+400 Bad Request — код подтверждения ещё не был отправлен.
 ```json
 {
-  "title": "User not found",
+  "title": "Код подтверждения не был отправлен",
+  "status": 400,
+  "errors": {
+    "$": [
+      "Код подтверждения не был отправлен"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+404 Not Found — Незавершённая регистрация не найдена
+```json
+{
+  "title": "Незавершённая регистрация не найдена",
   "status": 404,
   "errors": {
     "$": [
-      "User not found"
+      "Незавершённая регистрация не найдена"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-409 Conflict — пользователь уже подтверждён (повторный вызов).
+409 Conflict — пользователь уже подтверждён
 ```json
 {
-  "title": "Email is already verified",
+  "title": "Аккаунт с этой почтой уже существует",
   "status": 409,
   "errors": {
     "$": [
-      "Email is already verified"
+      "Аккаунт с этой почтой уже существует"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -190,11 +261,25 @@
 410 Gone — код истёк.
 ```json
 {
-  "title": "The code has expired. Request a new one",
+  "title": "Срок годности кода истек",
   "status": 410,
   "errors": {
     "$": [
-      "The code has expired. Request a new one"
+      "Срок годности кода истек"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+429 Too Many Requests — превышена допустимая частота проверки кода.
+```json
+{
+  "title": "Слишком частая проверка кода подтверждения",
+  "status": 429,
+  "errors": {
+    "$": [
+      "Повторная проверка кода доступна через 42 секунды"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -204,26 +289,24 @@
 200 OK
 ```json
 {
-    "message": "Email verified"
+    "message": "Почта подтверждена"
 }
 ```
 
-## POST   /api/v1/auth/login — вход. Назначается JWT токен, если is_verified = true
+## POST   /api/v1/auth/login — вход. Назначается JWT токен. Frontend сохраняет токен в SessionStorage
 
-400 Bad Request — не переданы email/password или передано поле, отсутствующее в DTO.
+400 Bad Request — не переданы email/password.
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "email": [
-      "Required field"
+      "Обязательное поле",
+      "Неверный формат"
     ],
     "password": [
-      "Required field"
-    ],
-    "isAdmin": [
-      "field not supported"
+      "Обязательное поле"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -233,25 +316,11 @@
 401 Unauthorized — неверный email или пароль.
 ```json
 {
-  "title": "Invalid email or password",
+  "title": "Неверный логин или пароль",
   "status": 401,
   "errors": {
     "$": [
-      "Invalid email or password"
-    ]
-  },
-  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
-}
-```
-
-403 Forbidden — почта не подтверждена. Cценарий «закрыл вкладку, вернулся
-```json
-{
-  "title": "Verify your email to log in",
-  "status": 403,
-  "errors": {
-    "$": [
-      "Verify your email to log in"
+      "Неверный логин или пароль"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -261,20 +330,21 @@
 200 OK
 ```json
 { 
-    "message": "User logged in successfully"
+    "message": "Успешный вход",
+    "token": "eyJhbGciOiJIUzI1NiIs..."
 }
 ```
 
-## POST   /api/v1/auth/logout — выход 
+## POST   /api/v1/auth/logout — выход. Front удаляет токен из SessionStorage
 
 401 Unauthorized
 ```json
 {
-  "title": "Authorization required",
+  "title": "Требуется авторизация",
   "status": 401,
   "errors": {
     "$": [
-      "Authorization required"
+      "Требуется авторизация"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -284,43 +354,41 @@
 200 OK
 ```json
 { 
-    "message": "You have logged out"
+    "message": "Успешный выход"
 }
 ```
 
-## PATCH  /api/v1/auth/me — обновить основную страницу профиля
+## PUT    /api/v1/auth/me — обновить основную страницу профиля
 
 401 Unauthorized
 ```json
 {
-  "title": "Authorization required",
+  "title": "Требуется авторизация",
   "status": 401,
   "errors": {
     "$": [
-      "Authorization required"
+      "Требуется авторизация"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-400 Bad Request — невалидные поля или поле, отсутствующее в DTO.
+400 Bad Request — невалидные поля
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "name": [
-      "Name cannot be empty"
+      "Имя не может быть пустым",
+      "Длина поля не более 150 символов"
     ],
     "organization": [
-      "Value is too long"
+      "Длина поля не более 150 символов"
     ],
     "status": [
-      "Allowed values: student, teacher"
-    ],
-    "isAdmin": [
-      "field not supported"
+      "Доступные статусы: teacher, student"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -330,7 +398,7 @@
 200 OK
 ```json
 {
-    "message": "Data updated successfully"
+    "message": "Данные обновлены"
 }
 ```
 
@@ -339,11 +407,11 @@
 401 Unauthorized
 ```json
 {
-  "title": "Authorization required",
+  "title": "Требуется авторизация",
   "status": 401,
   "errors": {
     "$": [
-      "Authorization required"
+      "Требуется авторизация"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -352,21 +420,16 @@
 
 200 OK
 ```json
-{
-    "links":
-    [
-        {
-            "icon_url": "...",
-            "platform": "timus",
-            "link": "link1"
-        },
-        {
-            "icon_url": "...",
-            "platform": "acmp",
-            "link": "link2"
-        }
-    ] 
-}
+[
+    {
+        "platform": "timus",
+        "link": "link1"
+    },
+    {
+        "platform": "acmp",
+        "link": "link2"
+    }
+] 
 ```
 
 ## PUT    /api/v1/auth/me/testing-accounts — добавить ссылку на аккаунт
@@ -374,31 +437,28 @@
 401 Unauthorized
 ```json
 {
-  "title": "Authorization required",
+  "title": "Требуется авторизация",
   "status": 401,
   "errors": {
     "$": [
-      "Authorization required"
+      "Требуется авторизация"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-400 Bad Request — невалидная платформа, ссылка или поле, отсутствующее в DTO.
+400 Bad Request — невалидные данные
 ```json
 {
-  "title": "One or more validation errors occurred.",
+  "title": "Ошибка валидации",
   "status": 400,
   "errors": {
     "platform": [
-      "Allowed values: timus, acmp, ..."
+      "Доступные платформы: timus, acmp"
     ],
     "link": [
-      "Invalid link"
-    ],
-    "isAdmin": [
-      "field not supported"
+      "Неверная ссылка"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -408,7 +468,7 @@
 200 OK
 ```json
 {
-    "message": "Link saved"
+    "message": "Ссылка сохранена"
 }
 ```
 
@@ -417,11 +477,11 @@
 404 Not Found — пользователя нет.
 ```json
 {
-  "title": "User not found",
+  "title": "Пользователь не найден",
   "status": 404,
   "errors": {
     "$": [
-      "User not found"
+      "Пользователь не найден"
     ]
   },
   "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
@@ -431,201 +491,104 @@
 200 OK
 ```json
 {
-    "user": 
-    {
-        "id": 42,
-        "name": "Ivan",
-        "organization": "УрФУ",
-        "status": "teacher"
-    }
+  "id": 42,
+  "name": "Ivan",
+  "organization": "УрФУ",
+  "status": "teacher"
 }
 ```
-
-## POST   /api/v1/auth/me/invites — Создать ссылку на свой акк (Возиожно будет реализоано на итерации 4, но не точно. Пока не торогаем)
-
-<!-- 401 Unauthorized
-```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-400 Bad Request - невалидный ends_at (в прошлом или неверный формат).
-```json
-{
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": { "ends_at": "Дата должна быть в будущем" }
-}
-```
-
-201 Created
-```json
-{
-    "invitation": "some_link",
-    "ends_at": "2026-11-09T14:30:00Z"
-}
-``` -->
-
-## GET    /api/v1/notifications — Cтраница уведомлений пользователя (Скорее всего вообще не будет. Не трогаем)
-
-<!-- 401 Unauthorized
-```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-200 OK
-```json
-{
-    "notifications":
-    [
-        {
-            "id": 17,
-            "title": "Приглашение в группу",
-            "is_read": false,
-            "received_at": "2026-11-09T14:30:00Z" 
-        },
-        {
-            "id": 18,
-            "title": "Технические работы",
-            "is_read": true,
-            "received_at": "2026-11-09T14:30:00Z" 
-        }
-    ]
-}
-``` -->
-
-## GET    /api/v1/notifications/{notification_id} — Открыть уведомление. (Скорее всего вообще не будет. Не трогаем)
-
-<!-- 401 Unauthorized
-```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-404 Not Found — уведомления нет или принадлежит другому пользователю.
-```json
-{ 
-    "error": "notification_not_found", 
-    "message": "Уведомление не найдено" 
-}
-```
-
-200 OK
-```json
-{
-    "id": 17,
-    "type": "group_invite",
-    "title": "Приглашение в группу",
-    "message": "text",
-    "sender": "Ivan Maximov",
-    "received_at": "2026-11-09T14:30:00Z",
-    "is_read": true,
-    "group": { "id": 5, "name": "ПМИ-101" },
-    "invitation": "some_link"
-}
-``` -->
-
-## DELETE /api/v1/notifications/{notification_id} — Удалить уведомление. (Скорее всего вообще не будет. Не трогаем)
-
-<!-- 401 Unauthorized
-```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-404 Not Found — уведомление чужое или удалено.
-```json
-{ 
-    "error": "notification_not_found", 
-    "message": "Уведомление не найдено" 
-}
-```
-
-200 OK
-```json
-{ 
-    "message": "Уведомление удалено" 
-}
-``` -->
 
 
 # Группы и участники
 
 ## GET    /api/v1/groups — список моих групп 
 
-401 Unauthorized
+401 - Unauthorized 
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
-{
-    "groups": [
-        {
-            "id": 1,
-            "name": "Шоп 26-27",
-            "description": "",
-            "role": "owner"
-        },
-        {
-            "id": 2,
-            "name": "ПМИ-101",
-            "description": "Группа для первокурсников",
-            "role": "student"
-        }
-    ]
-}
+[
+  {
+      "id": 1,
+      "name": "Шоп 26-27",
+      "description": "",
+      "role": "manager",
+      "userCount": 10
+  },
+  {
+      "id": 2,
+      "name": "ПМИ-101",
+      "description": "Группа для первокурсников",
+      "role": "student",
+      "userCount": 12
+  }
+]
 ```
 
 ## POST   /api/v1/groups — создать группу
 
-401 Unauthorized
+401 - Unauthorized 
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав на создание (статус Student).
+```json
+{
+  "title": "Создать группу можно только со статусом Teacher",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Создать группу можно только со статусом Teacher"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 400 Bad Request — невалидные поля.
 ```json
 {
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": {
-        "name": "Имя обязательно и не должно быть пустым",
-        "description": "Описание слишком длинное"
-    }
+  "title": "Ошибка валидации",
+  "status": 400,
+  "errors": {
+    "name": [
+      "Имя обязательно",
+      "Максимальная длина 100 символов"
+    ],
+    "description": [
+      "Максимальная длина 1000 символов"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 201 Created
 ```json
 {
-    "group": {
-        "id": 42,
-        "name": "Шоп 26-27",
-        "description": "",
-        "role": "owner",
-        "owner": {
-            "id": 42,
-            "name": "Ivan",
-            "avatar_url": "..."
-        }
-    }
+  "message": "Группа создана"
 }
 ```
 
@@ -633,97 +596,123 @@
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 403 Forbidden — текущий пользователь не состоит в группе.
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Нет доступа к этой группе" 
+{
+  "title": "Нет доступа к этой группе",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Нет доступа к этой группе"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 404 Not Found — группы нет (в т.ч. если groupId не число).
 ```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
 {
-    "group": {
-        "id": 1,
-        "name": "Шоп 26-27",
-        "description": "Описание группы",
-        "role": "owner",
-        "owner": {
-            "id": 42,
-            "name": "Ivan",
-            "avatar_url": "..."
-        }
-    }
+  "id": 1,
+  "name": "Шоп 26-27",
+  "description": "Описание группы",
+  "role": "manager",
+  "userCount": 13
 }
 ```
 
-## PATCH  /api/v1/groups/{groupId} — изменить группу (название и т.п.)
+## PUT    /api/v1/groups/{groupId} — изменить группу (название и описание)
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-403 Forbidden — нет прав на редактирование (не owner).
+403 Forbidden — нет прав на редактирование (не manager).
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Недостаточно прав для редактирования группы" 
+{
+  "title": "Недостаточно прав для редактирования группы",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для редактирования группы"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 404 Not Found — группы нет.
 ```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 400 Bad Request — невалидные поля.
 ```json
 {
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": {
-        "name": "Имя не может быть пустым",
-        "description": "Описание слишком длинное"
-    }
+  "title": "Ошибка валидации",
+  "status": 400,
+  "errors": {
+    "name": [
+      "Имя не может быть пустым",
+      "Максимальная длина 100 символов"
+    ],
+    "description": [
+      "Максимальная длина 1000 символов"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
 {
-    "group": {
-        "id": 1,
-        "name": "Шоп 26-27 (обновлено)",
-        "description": "Новое описание",
-        "role": "owner",
-        "owner": {
-            "id": 42,
-            "name": "Ivan",
-            "avatar_url": "..."
-        }
-    }
+    "message": "Данные изменены"
 }
 ```
 
@@ -731,25 +720,43 @@
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-403 Forbidden — удалять может только owner.
+403 Forbidden — удалять может только manager.
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Только владелец может удалить группу" 
+{
+  "title": "Недостаточно прав для удаления группы",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для удаления группы"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 404 Not Found — группы нет.
 ```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
@@ -764,84 +771,136 @@
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 403 Forbidden — не состоит в группе.
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Нет доступа к этой группе" 
+{
+  "title": "Нет доступа к этой группе",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Нет доступа к этой группе"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 404 Not Found — группы нет.
 ```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
-{
-    "members": [
-        {
-            "id": 42,
-            "name": "Ivan",
-            "avatar_url": "...",
-            "role": "owner"
-        },
-        {
-            "id": 43,
-            "name": "Petr",
-            "avatar_url": "...",
-            "role": "student"
-        },
-        {
-            "id": 44,
-            "name": "Anna",
-            "avatar_url": "...",
-            "role": "viewer"
-        }
-    ]
-}
+[
+  {
+      "id": 42,
+      "name": "Ivan",
+      "role": "manager"
+  },
+  {
+      "id": 43,
+      "name": "Petr",
+      "role": "student"
+  },
+  {
+      "id": 44,
+      "name": "Anna",
+      "role": "student"
+  }
+]
 ```
 
 ## DELETE /api/v1/groups/{groupId}/members/{userId} — удалить участника
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-403 Forbidden — удалять может только owner.
+403 Forbidden — удалять может только manager.
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Только владелец может удалить участника" 
+{
+  "title": "Недостаточно прав для удаления участника",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для удаления участника"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-404 Not Found — группы или участника нет.
+403 Forbidden — Manager не можеть удалить другого Manager.
 ```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
+{
+    "title": "Нельзя удалить менеджера группы",
+    "status": 403,
+    "errors": {
+        "$": [
+            "Нельзя удалить менеджера группы"
+        ]
+    }
 }
 ```
 
+404 Not Found — группы нет.
 ```json
-{ 
-    "error": "member_not_found", 
-    "message": "Участник не найден в группе" }
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+404 Not Found — участника нет.
+```json
+{
+  "title": "Участник не найден",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Участник не найден"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
 ```
 
 200 OK
@@ -851,421 +910,677 @@
 }
 ```
 
-## POST   /api/v1/groups/{groupId}/members/invites — Отправить приглашение пользователю по по инвайт коду пользователя
+
+## PUT    /api/v1/groups/{groupId}/members/{userId} — изменить роль участника
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-403 Forbidden — отправлять приглашение может только owner и teacher.
-```json
-{ 
-    "error": "forbidden", 
-    "message": "Недостаточно прав для приглашения участников" 
-}
-```
-
-404 Not Found — группы нет или не найден инвайт ученика.
-```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
-}
-```
-
-```json
-{ 
-    "error": "invitation_not_found", 
-    "message": "Инвайт-ссылка пользователя недействительна" 
-}
-```
-
-400 Bad Request — невалидный role (например, owner запрещён при приглашении).
+403 Forbidden — Менять роль может только manager; Поменять роль у manager уже нельзя
 ```json
 {
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": {
-        "invitation": "Инвайт-ссылка обязательна",
-        "role": "Допустимые роли: teacher, student, viewer"
-    }
+  "title": "Недостаточно прав для изменения роли",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для изменения роли"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-409 Conflict — пользователь уже состоит в группе.
-```json
-{ 
-    "error": "already_member", 
-    "message": "Пользователь уже состоит в группе" 
-}
-```
-
-410 Gone — инвайт ученика истёк
-```json
-{ 
-    "error": "invitation_expired", 
-    "message": "Срок действия инвайт-ссылки истёк" 
-}
-```
-
-200 OK
+404 Not Found — группы нет.
 ```json
 {
-    "message": "Приглашение отправлено пользователю Petr",
-    "role": "student",
-    "user": {
-        "id": 43,
-        "name": "Petr",
-        "avatar_url": "..."
-    }
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-## PATCH  /api/v1/groups/{groupId}/members/{userId} — изменить роль участника
-
-> уточнить про смену на owner
-
-401 Unauthorized
+404 Not Found — участника нет.
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-403 Forbidden — нет прав или попытка сменить роль owner.
-```json
-{ 
-    "error": "forbidden", 
-    "message": "Недостаточно прав для изменения роли" 
-}
-```
-
-404 Not Found — группы или участника нет.
-```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
-}
-```
-
-```json
-{ 
-    "error": "member_not_found", 
-    "message": "Участник не найден в группе" 
+{
+  "title": "Участник не найден в группе",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Участник не найден в группе"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 400 Bad Request — невалидная роль.
 ```json
 {
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": { 
-        "role": "Допустимые роли: teacher, student, viewer, owner" 
-    }
+  "title": "Ошибка валидации",
+  "status": 400,
+  "errors": {
+    "role": [
+      "Допустимые роли: manager, student"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
 {
-    "member": {
-        "id": 43,
-        "name": "Petr",
-        "avatar_url": "...",
-        "role": "viewer"
-    }
+    "message": "Роль измененена"
 }
 ```
 
-## POST   /api/v1/users/invites/resolve — Получить информацию о пользовтеле по инвайт ссылке
+## GET    /api/v1/groups/{groupId}/invites - Получить активные инвайт ссылки группы
 
 401 Unauthorized
-```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-400 Bad Request — ссылка не передана или битая.
-```json
-{ 
-    "error": "validation_error", 
-    "message": "Некорректная инвайт-ссылка" 
-}
-```
-
-404 Not Found — ссылка не существует.
-```json
-{ 
-    "error": "invitation_not_found", 
-    "message": "Инвайт-ссылка не найдена" 
-}
-```
-
-410 Gone — ссылка истекла.
-```json
-{ 
-    "error": "invitation_expired", 
-    "message": "Срок действия инвайт-ссылки истёк" 
-}
-```
-
-200 OK
 ```json
 {
-    "user": {
-        "id": 43,
-        "name": "Petr",
-        "avatar_url": "..."
-    }
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-## POST   /api/v1/groups/{groupId}/invites — создать инвайт-ссылку (с таймером и лимитом человек) 
-
-401 Unauthorized
+403 Forbidden — нет прав (только manager).
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-403 Forbidden — нет прав (только owner/teacher).
-```json
-{ 
-    "error": "forbidden", 
-    "message": "Недостаточно прав для создания инвайт-ссылки" 
+{
+  "title": "Недостаточно прав для просмотра инвайт-ссылки",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для просмотра инвайт-ссылки"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 404 Not Found — группы нет.
 ```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-400 Bad Request — невалидные timer, max_uses или role.
+200 OK
+```json
+[
+  {
+    "id": 1,
+    "link": "some_link",
+    "maxUses": 20,
+    "role": "student"
+  },
+  {
+    "id": 2,
+    "link": "some_link",
+    "maxUses": 20,
+    "role": "manager"
+  }
+]
+```
+
+## POST   /api/v1/groups/{groupId}/invites — создать инвайт-ссылку (с лимитом человек) 
+
+401 Unauthorized
 ```json
 {
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": {
-        "timer": "Должно быть положительное число (в часах)",
-        "max_uses": "Должно быть положительное число",
-        "role": "Допустимые роли: teacher, student, viewer"
-    }
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав (только manager).
+```json
+{
+  "title": "Недостаточно прав для создания инвайт-ссылки",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для создания инвайт-ссылки"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+404 Not Found — группы нет.
+```json
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+400 Bad Request — невалидные maxUses или role.
+```json
+{
+  "title": "Ошибка валидации",
+  "status": 400,
+  "errors": {
+    "maxUses": [
+      "Поле должно быть положительным числом"
+    ],
+    "role": [
+      "Допустимые роли: student, manager"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 201 Created
 ```json
 {
-    "invitation": "some_link",
-    "timer": 240,
-    "max_uses": 20,
+  "message": "Ссылка создана"
+}
+```
+
+## DELETE  /api/v1/groups/{groupId}/invites/{inviteId} - Удалить активную инвайт ссылку
+
+401 Unauthorized
+```json
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав (только manager).
+```json
+{
+  "title": "Недостаточно прав для удаления инвайт-ссылки",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для удаления инвайт-ссылки"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+404 Not Found — группы нет.
+```json
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+404 Not Found — ссылки нет нет.
+```json
+{
+  "title": "Инвайт ссылка не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Инвайт ссылка не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+200 OK
+```json
+{
+  "message": "Ссылка удалена"
+}
+```
+
+## POST    /api/v1/groups/invites/resolve — получить информацию о группе по инвайт-ссылке (сценарий: пользователь ввел инвайт-ссылку группы)
+
+401 Unauthorized
+```json
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+400 Bad Request — токен не передан или битый.
+```json
+{
+  "title": "Некорректная инвайт-ссылка",
+  "status": 400,
+  "errors": {
+    "$": [
+      "Некорректная инвайт-ссылка"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+404 Not Found — приглашение не существует.
+```json
+{
+  "title": "Инвайт-ссылка не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Инвайт-ссылка не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+200 OK
+```json
+{
     "role": "student",
-    "expires_at": "2026-11-19T14:30:00Z"
+    "group": {
+        "id": 5,
+        "name": "ПМИ-101",
+        "description": "Группа для первокурсников",
+        "userCount": 12
+    }
 }
 ```
 
-## POST    /api/v1/groups/invites/resolve — получить информацию о группе по инвайт-токену (сценарий: пользователь ввел инвайт-токен группы)
+## POST   /api/v1/groups/invites/join — вступить в группу по инвайт-ссылке
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 400 Bad Request — токен не передан или битый.
 ```json
-{ 
-    "error": "validation_error", 
-    "message": "Некорректная инвайт-ссылка" 
+{
+  "title": "Некорректная инвайт-ссылка",
+  "status": 400,
+  "errors": {
+    "$": [
+      "Некорректная инвайт-ссылка"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 404 Not Found — приглашение не существует.
 ```json
-{ 
-    "error": "invitation_not_found", 
-    "message": "Инвайт-ссылка не найдена" 
+{
+  "title": "Инвайт-ссылка не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Инвайт-ссылка не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-410 Gone — приглашение истекло или исчерпан лимит использований.
+409 Conflict — пользователь уже состоит в группе.
 ```json
-{ 
-    "error": "invitation_expired", 
-    "message": "Срок действия приглашения истёк" 
-}
-```
-
-```json
-{ 
-    "error": "invitation_exhausted", 
-    "message": "Лимит использований приглашения исчерпан" 
+{
+  "title": "Вы уже состоите в этой группе",
+  "status": 409,
+  "errors": {
+    "$": [
+      "Вы уже состоите в этой группе"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
 {
-    "group": {
-        "id": 5,
-        "name": "ПМИ-101",
-        "description": "Группа для первокурсников",
-        "owner": {
-            "id": 42,
-            "name": "Ivan",
-            "avatar_url": "..."
-        }
-    }
+  "message": "Вы присоединились к группе"
 }
 ```
 
-## POST   /api/v1/groups/invites/join — вступить в группу по инвайт-токену
+## GET /api/v1/groups/{groupId}/results
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-400 Bad Request — токен не передан или битый.
-```json
-{ 
-    "error": "validation_error", 
-    "message": "Некорректная инвайт-ссылка" 
-}
-```
-
-404 Not Found — приглашение не существует.
-```json
-{ 
-    "error": "invitation_not_found", 
-    "message": "Инвайт-ссылка не найдена" 
-}
-```
-
-409 Conflict — пользователь уже состоит в группе (в т.ч. повторный вызов join).
-```json
-{ 
-    "error": "already_member", 
-    "message": "Вы уже состоите в этой группе" 
-}
-```
-
-410 Gone — приглашение истекло или исчерпан лимит использований..
-```json
-{ 
-    "error": "invitation_expired", 
-    "message": "Срок действия приглашения истёк" 
-}
-```
-
-```json
-{ 
-    "error": "invitation_exhausted", 
-    "message": "Лимит использований приглашения исчерпан" 
-}
-```
-200 OK
+403 Forbidden — текущий пользователь не состоит в группе.
 ```json
 {
-    "message": "Вы присоединились к группе ПМИ-101",
-    "group": {
-        "id": 5,
-        "name": "ПМИ-101",
-        "description": "Группа для первокурсников",
-    }
+  "title": "Нет доступа к этой группе",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Нет доступа к этой группе"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-
-# Задачи (системные, оцененные, полученные)
-
-> В деталях задачи (системных и оцененных) что указывать (можно просто редиректить на сайт)?
-
-## GET    /api/v1/problems — поиск задач (фильтры указываются как query параметры)
-
-401 Unauthorized — эндпоинт требует JWT (нужен для is_forked).
+404 Not Found — группы нет.
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
 {
-    "problems": [
+  "summary": {
+    "studentsCount": 3,
+    "contestsCount": 2,
+    "problemsCount": 4
+  },
+  "contests": [
+    {
+      "id": 1,
+      "name": "вап",
+      "problems": [
         {
-            "id": 1,
-            "name": "Задача о рюкзаке",
-            "link": "https://timus.ru/abc_problem",
-            "site": "timus",
-            "rate": 4.2,
-            "tags": ["dp", "greedy", "рюкзак"],
-            "is_forked": true
+          "id": 1,
+          "letter": "A",
+          "problem": {
+            "id": 10,
+            "name": "Учебный пример № 6",
+            "site": "timus"
+          },
+          "points": 2
         },
         {
-            "id": 2,
-            "name": "Кратчайший путь",
-            "link": "https://acmp.ru/xyz",
-            "site": "acmp",
-            "rate": 3.8,
-            "tags": ["графы", "дейкстра"],
-            "is_forked": false
+          "id": 2,
+          "letter": "B",
+          "problem": {
+            "id": 11,
+            "name": "A+B Problem",
+            "site": "acmp"
+          },
+          "points": 10
         }
-    ]
+      ]
+    },
+    {
+      "id": 2,
+      "name": "итмитм",
+      "problems": [
+        {
+          "id": 3,
+          "letter": "A",
+          "problem": {
+            "id": 12,
+            "name": "Учебный пример № 3",
+            "site": "timus"
+          },
+          "points": 15
+        },
+        {
+          "id": 4,
+          "letter": "B",
+          "problem": {
+            "id": 13,
+            "name": "1, 10, 100, 1000...",
+            "site": "acmp"
+          },
+          "points": 7
+        }
+      ]
+    }
+  ],
+  "students": [
+    {
+      "id": 42,
+      "name": "Илья Кузнецов",
+      "results": [
+        {
+          "contestId": 1,
+          "contestProblemId": 1,
+          "status": "success",
+          "attempts": 1,
+          "solvedAtContest": false
+        },
+        {
+          "contestId": 1,
+          "contestProblemId": 2,
+          "status": "success",
+          "attempts": 3,
+          "solvedAtContest": false
+        },
+        {
+          "contestId": 2,
+          "contestProblemId": 3,
+          "status": "success",
+          "attempts": 1,
+          "solvedAtContest": false
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "name": "Екатерина Орлова",
+      "results": [
+        {
+          "contestId": 1,
+          "contestProblemId": 1,
+          "status": "success",
+          "attempts": 2,
+          "solvedAtContest": false
+        },
+        {
+          "contestId": 2,
+          "contestProblemId": 3,
+          "status": "success",
+          "attempts": 1,
+          "solvedAtContest": false
+        },
+        {
+          "contestId": 2,
+          "contestProblemId": 4,
+          "status": "failure",
+          "attempts": 1,
+          "solvedAtContest": false
+        }
+      ]
+    }
+  ]
 }
+```
+
+# Задачи (системные, оцененные)
+
+## GET    /api/v1/problems — список задач
+
+401 Unauthorized — эндпоинт требует JWT
+```json
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав на доступ к задачам (статус student).
+```json
+{
+  "title": "Недостаточно прав для доступа к задачам",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для доступа к задачам"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+200 OK
+```json
+[
+  {
+      "id": 1,
+      "name": "Задача о рюкзаке",
+      "link": "https://timus.ru/abc_problem",
+      "site": "timus",
+      "rate": 42,
+      "tags": ["dp", "greedy", "рюкзак"]
+  },
+  {
+      "id": 2,
+      "name": "Кратчайший путь",
+      "link": "https://acmp.ru/xyz",
+      "site": "acmp",
+      "rate": 38,
+      "tags": ["графы", "дейкстра"]
+  }
+]
 ```
 
 ## GET    /api/v1/problems/{problemId} — детали задачи 
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав на доступ к задачам (статус student).
+```json
+{
+  "title": "Недостаточно прав для доступа к задачам",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для доступа к задачам"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 404 Not Found — задачи нет (в т.ч. если problemId не число).
 ```json
-{ 
-    "error": "problem_not_found", 
-    "message": "Задача не найдена" 
+{
+  "title": "Задача не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Задача не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
 {
-    "problem": {
-        "id": 1,
-        "name": "Задача о рюкзаке",
-        "link": "https://timus.ru/abc_problem",
-        "site": "timus",
-        "rate": 4.2,
-        "tags": ["dp", "greedy", "рюкзак"],
-        "is_forked": true
-    }
+    "id": 1,
+    "name": "Задача о рюкзаке",
+    "link": "https://timus.ru/abc_problem",
+    "site": "timus",
+    "rate": 4.2,
+    "tags": ["dp", "greedy", "рюкзак"],
+    "statement": "Тут написано условия задачи со страницы сайта",
+    "isForked": true
 }
 ```
 
@@ -1273,61 +1588,86 @@
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав на доступ к задачам (статус student).
+```json
+{
+  "title": "Недостаточно прав для доступа к задачам",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для доступа к задачам"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+503 Service Unavailable — не удалось получить или распарсить задачу по корректной ссылке, независимо от причины.
+```json
+{
+    "title": "Не удалось загрузить задачу",
+    "status": 503,
+    "errors": {
+        "$": [
+            "Не удалось загрузить задачу. Проверьте ссылку или попробуйте позже"
+        ]
+    },
+    "traceId": "..."
 }
 ```
 
 400 Bad Request — невалидный link, tags или rate.
 ```json
 {
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": {
-        "link": "Некорректная ссылка",
-        "tags": "Слишком много тегов (максимум N)",
-        "rate": "Оценка должна быть в диапазоне ..."
-    }
-}
-```
-
-400 Bad Request — ссылка не с поддерживаемого сайта
-```json
-{
-    "error": "unsupported_site",
-    "message": "Ссылки с этого сайта не поддерживаются",
-    "fields": { "link": "Допустимые сайты: timus, acmp, codeforces" }
+  "title": "Ошибка валидации",
+  "status": 400,
+  "errors": {
+    "link": [
+            "Некорректная ссылка"
+        ],
+    "tagsId": [
+      "Необходимо выбрать хотя бы один тег",
+      "Слишком много тегов (максимум 10)",
+      "Тег не найден"
+    ],
+    "rate": [
+      "Оценка должна быть в диапазоне от 0 до 1000"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 409 Conflict — пользователь уже форкнул эту задачу.
 ```json
-{ 
-    "error": "already_forked", 
-    "message": "Вы уже добавили эту задачу в свой архив" 
+{
+  "title": "Вы уже добавили эту задачу в свой архив",
+  "status": 409,
+  "errors": {
+    "$": [
+      "Вы уже добавили эту задачу в свой архив"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 201 Created, name и site извлекаются бэкендом из link
 ```json
 {
-    "problem": {
-        "id": 1,
-        "name": "Задача о рюкзаке",
-        "link": "https://timus.ru/abc_problem",
-        "site": "timus",
-        "rate": 344,
-        "tags": ["обратный корень", "дейкстра", "bfs"],
-        "is_forked": true
-    },
-    "my_problem": {
-        "id": 1,
-        "rate": 344,
-        "tags": ["обратный корень", "дейкстра", "bfs"],
-        "rated_at": "2026-11-15T14:30:00Z",
-        "updated_at": "2026-11-15T15:00:00Z"
-    }
+    "message": "Задача добавлена"
 }
 ```
 
@@ -1335,134 +1675,229 @@
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав на доступ к задачам (статус student).
+```json
+{
+  "title": "Недостаточно прав для доступа к задачам",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для доступа к задачам"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
-{
-    "my_problems": [
-        {
-            "id": 1,
-            "problem": {
-                "id": 1,
-                "name": "Задача о рюкзаке",
-                "link": "https://timus.ru/abc_problem",
-                "site": "timus"
-            },
-            "rate": 344,
-            "tags": ["обратный корень", "дейкстра"],
-            "rated_at": "2026-11-15T14:30:00Z",
-            "updated_at": "2026-11-15T15:00:00Z"
-        }
-    ]
-}
+[
+  {
+      "id": 1,
+      "problem": {
+          "id": 1,
+          "name": "Задача о рюкзаке",
+          "site": "timus"
+      },
+      "rate": 344,
+      "tags": ["обратный корень", "дейкстра"]
+  },
+  {
+      "id": 2,
+      "problem": {
+          "id": 2,
+          "name": "A+B",
+          "site": "timus"
+      },
+      "rate": 10,
+      "tags": ["математика"]
+  }
+]
 ```
 
 ## GET    /api/v1/my-problems/{id} — моя оцененная задача
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав на доступ к задачам (статус student).
+```json
+{
+  "title": "Недостаточно прав для доступа к задачам",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для доступа к задачам"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 404 Not Found — записи нет или она принадлежит другому пользователю (не раскрываем существование чужих).
 ```json
-{ 
-    "error": "my_problem_not_found", 
-    "message": "Задача не найдена в вашем архиве" 
+{
+  "title": "Задача не найдена в вашем архиве",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Задача не найдена в вашем архиве"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
 {
-    "my_problem": {
-        "id": 1,
-        "problem": {
-            "id": 1,
-            "name": "Задача о рюкзаке",
-            "link": "https://timus.ru/abc_problem",
-            "site": "timus"
-        },
-        "rate": 344,
-        "tags": ["обратный корень", "дейкстра"],
-        "rated_at": "2026-11-15T14:30:00Z",
-        "updated_at": "2026-11-15T15:00:00Z"
-    }
+  "id": 1,
+  "problem": {
+    "id": 1,
+    "name": "Задача о рюкзаке",
+    "link": "https://timus.ru/abc_problem",
+    "site": "timus",
+    "rate": 100,
+    "tags": ["dp", "greedy", "рюкзак"]
+  },
+  "rate": 344,
+  "tags": ["обратный корень", "дейкстра"]
 }
 ```
 
-## PATCH  /api/v1/my-problems/{id} — изменить оценку/тэги
+## PUT    /api/v1/my-problems/{id} — изменить оценку/тэги. Изменения отражаются во всех активных пуллах
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав на доступ к задачам (статус student).
+```json
+{
+  "title": "Недостаточно прав для доступа к задачам",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для доступа к задачам"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 404 Not Found — записи нет или она чужая
 ```json
-{ 
-    "error": "my_problem_not_found", 
-    "message": "Задача не найдена в вашем архиве" 
+{
+  "title": "Задача не найдена в вашем архиве",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Задача не найдена в вашем архиве"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 400 Bad Request — невалидные поля.
 ```json
 {
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": {
-        "tags": "Слишком много тегов (максимум N)",
-        "rate": "Оценка должна быть в диапазоне ..."
-    }
+  "title": "Ошибка валидации",
+  "status": 400,
+  "errors": {
+    "tagsId": [
+      "Слишком много тегов (максимум 10)",
+      "Тег не найден"
+    ],
+    "rate": [
+      "Оценка должна быть в диапазоне от 0 до 1000"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
 {
-    "my_problem": {
-        "id": 1,
-        "problem": {
-            "id": 1,
-            "name": "Задача о рюкзаке",
-            "link": "https://timus.ru/abc_problem",
-            "site": "timus"
-        },
-        "rate": 666,
-        "tags": ["обратный корень", "bfs"],
-        "rated_at": "2026-11-15T14:30:00Z",
-        "updated_at": "2026-11-15T16:00:00Z"
-    }
+    "message": "Данные изменены"
 }
 ```
 
-## DELETE /api/v1/my-problems/{id} — убрать из личного архива
+## DELETE /api/v1/my-problems/{id} — убрать из личного архива. Задача исчезает из всех активных пуллов
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав на доступ к задачам (статус student).
+```json
+{
+  "title": "Недостаточно прав для доступа к задачам",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для доступа к задачам"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 404 Not Found — записи нет или она чужая.
 ```json
-{ 
-    "error": "my_problem_not_found", 
-    "message": "Задача не найдена в вашем архиве" 
+{
+  "title": "Задача не найдена в вашем архиве",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Задача не найдена в вашем архиве"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
@@ -1474,190 +1909,376 @@
 
 # Пуллы задач
 
-> В целом мало данных по этой части. Нуждается в доработке. Что происходит при создании пула? Какие поля ему нужны? и т.п.
-
 ## GET    /api/v1/pools — список моих пуллов
+
+401 Unauthorized
+```json
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав на доступ к пуллам (статус student).
+```json
+{
+  "title": "Недостаточно прав для доступа к пуллам",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для доступа к пуллам"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
 
 200 OK
 ```json
-{
-    "pools": [
-        {
-            "id": 1,
-            "name": "Подготовка к олимпиаде",
-            "description": "Мои лучшие задачи",
-            "tags": ["dp", "graphs"],
-            "tasks_count": 12,
-            "is_archived": false,
-            "created_at": "2026-11-15T15:00:00Z",
-            "updated_at": "2026-11-15T15:00:00Z"
-        },
-        {
-            "id": 2,
-            "name": "Старые задачи",
-            "description": "",
-            "tags": [],
-            "tasks_count": 5,
-            "is_archived": true,
-            "created_at": "2026-10-01T10:00:00Z",
-            "updated_at": "2026-11-01T12:00:00Z"
-        }
-    ]
-}
+[
+  {
+      "id": 1,
+      "name": "Подготовка к олимпиаде",
+      "description": "Мои лучшие задачи",
+      "tags": ["dp", "graphs"],
+      "tasksCount": 12
+  },
+  {
+      "id": 2,
+      "name": "Старые задачи",
+      "description": "",
+      "tags": [],
+      "tasksCount": 5
+  }
+]
 ```
 
 ## POST   /api/v1/pools — создать пулл 
 
+401 Unauthorized
+```json
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав на доступ к пуллам (статус student).
+```json
+{
+  "title": "Недостаточно прав для доступа к пуллам",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для доступа к пуллам"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+400 Bad Request — невалидные поля.
+```json
+{
+  "title": "Ошибка валидации",
+  "status": 400,
+  "errors": {
+    "name": [
+        "Имя обязательно",
+        "Максимальная длина 100 символов"
+    ],
+    "description": [
+        "Максимальная длина 1000 символов"
+    ],
+    "tagsId": [
+      "Слишком много тегов (максимум 10)",
+      "Тег не найден"
+    ],
+    "myProblemsId": [
+      "Задачи не могут повторяться",
+      "Id задачи не может быть отрицательным"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+404 Not Found — Задача в спсике myProblemsId отсутствует в моих оцененных задачах
+```json
+{
+  "title": "Задача не найдена в вашем архиве",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Задача не найдена в вашем архиве"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+409 Conflict
+```json
+{
+  "title": "Пулл с таким названием уже существует",
+  "status": 409,
+  "errors": {
+    "$": [
+      "Пулл с таким названием уже существует"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
 201 Created
 ```json
 {
-    {
-    "pool": {
-        "id": 3,
-        "name": "Подготовка к олимпиаде",
-        "description": "Мои лучшие задачи",
-        "tags": ["dp", "graphs"],
-        "is_archived": false,
-        "created_at": "2026-11-15T16:00:00Z",
-        "updated_at": "2026-11-15T16:00:00Z",
-        "tasks": [
-            {
-                "id": 101,
-                "problem": {
-                    "id": 42,
-                    "name": "Задача о рюкзаке",
-                    "link": "https://timus.ru/abc_problem",
-                    "site": "timus"
-                },
-                "rate": 344,
-                "tags": ["dp"]
-            },
-            {
-                "id": 102,
-                "problem": {
-                    "id": 43,
-                    "name": "A. Theatre Square",
-                    "link": "https://codeforces.com/problemset/problem/1/A",
-                    "site": "codeforces"
-                },
-                "rate": 800,
-                "tags": ["math", "implementation"]
-            }
-        ]
-    }
-}
+    "message": "Пулл создан"
 }
 ```
 
 ## GET    /api/v1/pools/{poolId} — информация о пулле (задачи, описание)
 
-200 OK
+401 Unauthorized
 ```json
 {
-    "pool": {
-        "id": 3,
-        "name": "Подготовка к олимпиаде",
-        "description": "Мои лучшие задачи",
-        "tags": ["dp", "graphs"],
-        "is_archived": false,
-        "created_at": "2026-11-15T16:00:00Z",
-        "updated_at": "2026-11-15T16:00:00Z",
-        "tasks": [
-            {
-                "id": 101,
-                "problem": {
-                    "id": 42,
-                    "name": "Задача о рюкзаке",
-                    "link": "https://timus.ru/abc_problem",
-                    "site": "timus"
-                },
-                "rate": 344,
-                "tags": ["dp"]
-            },
-            {
-                "id": 102,
-                "problem": {
-                    "id": 43,
-                    "name": "A. Theatre Square",
-                    "link": "https://codeforces.com/problemset/problem/1/A",
-                    "site": "codeforces"
-                },
-                "rate": 800,
-                "tags": ["math", "implementation"]
-            }
-        ]
-    }
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-## PATCH  /api/v1/pools/{poolId} — редактировать пулл (название, описание)
-
-200 OK
+403 Forbidden — нет прав на доступ к пуллам (статус student).
 ```json
 {
-    "pool": {
-        "id": 1,
-        "name": "Обновленное название",
-        "description": "Новое описание",
-        "tags": ["dp", "graphs", "math"],
-        "tasks_count": 12,
-        "is_archived": false,
-        "created_at": "2026-11-15T15:00:00Z",
-        "updated_at": "2026-11-15T16:30:00Z"
-    }
+  "title": "Недостаточно прав для доступа к пуллам",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для доступа к пуллам"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-## DELETE /api/v1/pools/{poolId} — удалить пулл (фактически → в архив)
-
-200 OK
+404 Not Found — записи нет или она чужая.
 ```json
-{ "message": "Пулл перемещён в архив" }
+{
+  "title": "Пулл не найден в ваших активных пуллах",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Пулл не найден в ваших активных пуллах"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
 ```
-
-## POST   /api/v1/pools/{poolId}/tasks — добавить задачу в пулл
 
 200 OK
 ```json
 {
-    "task": {
-        "id": 44,
-        "problem": {
-            "id": 3,
-            "name": "Новая задача",
-            "link": "https://codeforces.com/...",
-            "site": "codeforces"
+    "id": 3,
+    "name": "Подготовка к олимпиаде",
+    "description": "Мои лучшие задачи",
+    "tags": ["dp", "graphs"],
+    "myProblems": [
+        {
+          "id": 2,
+          "problem": {
+              "id": 2,
+              "name": "A+B",
+              "site": "timus"
+          },
+          "rate": 101,
+          "tags": ["математика"]
         },
-        "rate": 100,
-        "tags": ["math"]
-    }
+        {
+          "id": 3,
+          "problem": {
+              "id": 3,
+              "name": "A+B",
+              "site": "acmp"
+          },
+          "rate": 1000,
+          "tags": ["математика"]
+        }
+    ]
 }
 ```
 
-## DELETE /api/v1/pools/{poolId}/tasks/{problemId} — убрать задачу из пулла
+## PUT    /api/v1/pools/{poolId} — редактировать пулл
+
+401 Unauthorized
+```json
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав на доступ к пуллам (статус student).
+```json
+{
+  "title": "Недостаточно прав для доступа к пуллам",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для доступа к пуллам"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+404 Not Found — записи нет или она чужая.
+```json
+{
+  "title": "Пулл не найден в ваших пуллах",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Пулл не найден в ваших пуллах"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+404 Not Found — Задача в спсике myProblemsId отсутствует в моих оцененных задачах
+```json
+{
+  "title": "Задача не найдена в вашем архиве",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Задача не найдена в вашем архиве"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+400 Bad Request — невалидные поля.
+```json
+{
+  "title": "Ошибка валидации",
+  "status": 400,
+  "errors": {
+    "name": [
+        "Имя обязательно",
+        "Максимальная длина 100 символов"
+    ],
+    "description": [
+        "Максимальная длина 1000 символов"
+    ],
+    "tagsId": [
+      "Слишком много тегов (максимум 10)",
+      "Тег не найден"
+    ],
+    "myProblemsId": [
+      "Задачи не могут повторяться",
+      "Id задачи не может быть отрицательным"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+409 Conflict
+```json
+{
+  "title": "Пулл с таким названием уже существует",
+  "status": 409,
+  "errors": {
+    "$": [
+      "Пулл с таким названием уже существует"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
 
 200 OK
 ```json
-{ "message": "Задача удалена из пулла" }
+{
+    "message": "Пулл изменен"
+}
 ```
 
-## PATCH  /api/v1/pools/{poolId}/unarchive — вернуть из архива
+## DELETE /api/v1/pools/{poolId} — удалить пулл 
+
+401 Unauthorized
+```json
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+403 Forbidden — нет прав на доступ к пуллам (статус student).
+```json
+{
+  "title": "Недостаточно прав для доступа к пуллам",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Недостаточно прав для доступа к пуллам"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+404 Not Found — записи нет или она чужая.
+```json
+{
+  "title": "Пулл не найден в ваших пуллах",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Пулл не найден в ваших пуллах"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
 
 200 OK
 ```json
-{ "message": "Пулл восстановлен из архива" }
+{ "message": "Пулл удален" }
 ```
-
-## GET    /api/v1/received-pools — полученные пуллы (geted)
-
-## POST   /api/v1/received-pools — добавить полученный пулл по share-токену
-
-## DELETE /api/v1/received-pools/{id} — удалить полученный пулл
-
-## POST   /api/v1/pools/{poolId}/fork — форкнуть пулл себе (откроется окно настройки)
-
-## POST   /api/v1/pools/{poolId}/share — создать share-token на пулл (с лимитами)
-
 
 # Контесты
 
@@ -1667,159 +2288,193 @@
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 403 Forbidden — текущий пользователь не состоит в группе.
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Нет доступа к этой группе" 
+{
+  "title": "Нет доступа к этой группе",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Нет доступа к этой группе"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 404 Not Found — группы нет (в т.ч. если groupId не число).
 ```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
-{
-    "contests":[
-        {
-            "id": 42,
-            "name": "Пара 1",
-            "description": "Для пары 1",
-            "created_at": "2026-11-15T15:00:00Z",
-            "updated_at": "2026-11-15T15:00:00Z",
-            "starts_at": "2026-11-07T14:30:00Z",
-            "ends_at": "2026-11-09T14:30:00Z",
-            "pool": {
-                "id": 7,
-                "name": "Пулл 1"
-            },
-            "problems_count": 12
-        },
-        {
-            "id": 43,
-            "name": "Пара 2",
-            "description": "Для пары 2",
-            "created_at": "2026-11-15T15:00:00Z",
-            "updated_at": "2026-11-15T15:00:00Z",
-            "starts_at": "2026-11-07T14:30:00Z",
-            "ends_at": "2026-11-09T14:30:00Z",
-            "pool": {
-                "id": 8,
-                "name": "Пулл 2"
-            },
-            "problems_count": 12
-        }
-    ]
-}
+[
+  {
+      "id": 42,
+      "name": "Пара 1",
+      "description": "Для пары 1",
+      "problemsCount": 12,
+      "startsAt": "2026-11-07T14:30:00Z",
+      "endsAt": "2026-11-09T14:30:00Z"
+  },
+  {
+      "id": 43,
+      "name": "Пара 2",
+      "description": "Для пары 2",
+      "problemsCount": 12,
+      "startsAt": "2026-11-07T14:30:00Z",
+      "endsAt": "2026-11-09T14:30:00Z"
+  }
+]
 ```
 
-## POST   /api/v1/groups/{groupId}/contests — создать контест
+## POST   /api/v1/groups/{groupId}/contests — создать контест. 	Создаётся независимая копия задач с баллами
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 403 Forbidden — текущий пользователь не состоит в группе.
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Нет доступа к этой группе" 
+{
+  "title": "Нет доступа к этой группе",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Нет доступа к этой группе"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-403 Forbidden — состоит в группе, но нет прав на создание (только owner/teacher).
+403 Forbidden — состоит в группе, но нет прав на создание (только manager).
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Только владелец или преподаватель может создать контест" 
+{
+  "title": "Только менеджер может создать контест",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Только менеджер может создать контест"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-404 Not Found — группы нет (в т.ч. если groupId не число).
+404 Not Found — группы нет(в т.ч. если groupId не число).
 ```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-404 Not Found — пулла нет (в т.ч. если poolId не число).
+404 Not Found — пул не существует или принадлежит другому пользователю.
 ```json
-{ 
-    "error": "pool_not_found", 
-    "message": "Пулл задач не найден" 
+{
+  "title": "Контест не найден в активных пуллах",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Контест не найден в активных пуллах"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 400 Bad Request — невалидные поля.
 ```json
 {
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": {
-        "name": "Имя обязательно и не должно быть пустым (максимум 100 символов)",
-        "description": "Описание слишком длинное (максимум 1000 символов)",
-        "starts_at": "Обязательное поле в формате ISO 8601",
-        "ends_at": "Обязательное поле в формате ISO 8601",
-        "pool": "Обязательное поле, положительное число"
-    }
+  "title": "Ошибка валидации",
+  "status": 400,
+  "errors": {
+    "name": [
+      "Имя обязательно",
+      "Максимальная длина 100 символов"
+    ],
+    "description": [
+      "Максимальная длина 1000 символов"
+    ],
+    "startsAt": [
+      "Обязательное поле в формате 2025-12-10T14:30:45Z"
+    ],
+    "endsAt": [
+      "Обязательное поле в формате 2025-12-10T14:30:45Z",
+      "Дата окончания должна быть позже даты начала"
+    ],
+    "pool": [
+      "Обязательное поле"
+    ],
+    "pool.problems": [
+      "Список задач должен полностью соответствовать выбранному пуллу",
+      "Задачи не могут повторяться"
+    ],
+    "pool.problems.points": [
+      "Обязательное поле",
+      "Формат ввода: целове число от 1 до 100"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-400 Bad Request — ends_at раньше starts_at.
+409 conflict
 ```json
 {
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": { "ends_at": "Дата окончания должна быть позже даты начала" }
+    "title": "Пул с таким названием уже существует",
+    "status": 409,
+    "errors": {
+        "$": [
+            "Пул с таким названием уже существует"
+        ]
+    }
 }
 ```
 
 201 Created
 ```json
 {
-    "contest":
-    {
-        "id": 42,
-        "name": "Пара 1",
-        "description": "Для пары 1",
-        "created_at": "2026-11-15T15:00:00Z",
-        "updated_at": "2026-11-15T15:00:00Z",
-        "starts_at": "2026-11-07T14:30:00Z",
-        "ends_at": "2026-11-09T14:30:00Z",
-        "pool": { "id": 7, "name": "Пулл 1" },
-        "problems_count": 12,
-        "problems": 
-        [
-            {
-                "id": 1,
-                "problem": {
-                    "id": 1,
-                    "name": "Задача о рюкзаке",
-                    "link": "https://timus.ru/abc_problem",
-                    "site": "timus"
-                },
-                "rate": 344,
-                "tags": ["обратный корень", "дейкстра"]
-            }
-        ]
-    }
+    "message": "контест создан"
 }
 ```
 
@@ -1827,171 +2482,307 @@
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 403 Forbidden — текущий пользователь не состоит в группе.
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Нет доступа к этой группе" 
+{
+  "title": "Нет доступа к этой группе",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Нет доступа к этой группе"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-404 Not Found — группы нет (в т.ч. если groupId не число).
+404 Not Found — группы нет(в т.ч. если groupId не число).
 ```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 404 Not Found — контеста нет (в т.ч. если contestId не число).
 ```json
-{ 
-    "error": "contest_not_found", 
-    "message": "Контест не найден" 
+{
+  "title": "Контест не найден",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Контест не найден"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
 {
-    "contest":
-    {
-        "id": 42,
-        "name": "Пара 1",
-        "description": "Для пары 1",
-        "created_at": "2026-11-15T15:00:00Z",
-        "updated_at": "2026-11-15T15:00:00Z",
-        "starts_at": "2026-11-07T14:30:00Z",
-        "ends_at": "2026-11-09T14:30:00Z",
-        "pool": { "id": 7, "name": "Пулл 1" },
-        "problems_count": 12,
-        "problems": 
-        [
-            {
-                "id": 1,
-                "problem": {
-                    "id": 1,
-                    "name": "Задача о рюкзаке",
-                    "link": "https://timus.ru/abc_problem",
-                    "site": "timus"
-                },
-                "rate": 344,
-                "tags": ["обратный корень", "дейкстра"]
-            }
-        ]
+  "id": 42,
+  "name": "Пара 1",
+  "description": "Для пары 1",
+  "startsAt": "2026-11-07T14:30:00Z",
+  "endsAt": "2026-11-09T14:30:00Z",
+  "problemsCount": 1,
+  "problems": 
+  [
+      {
+      "id": 15,
+      "letter": "A",
+      "problem": {
+        "id": 1,
+        "name": "Задача о рюкзаке",
+        "link": "https://timus.ru/abc_problem",
+        "site": "timus"
+      },
+      "rate": 344,
+      "tags": ["обратный корень", "дейкстра"],
+      "points": 10
     }
+  ]
 }
 ```
 
-## PATCH  /api/v1/groups/{groupId}/contests/{contestId} — редактировать контест (имя, даты, описание)
+## GET    /api/v1/groups/{groupId}/contests/{contestId}/problems/{contestProblemId} - детали задачи из контеста
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+403 Forbidden Текущий пользователь не состоит в группе.
+```json
+{
+  "title": "Нет доступа к этой группе",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Нет доступа к этой группе"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+403 Forbidden Текущий пользователь является студентом группы, а контест ещё не начался.
+```json
+{
+  "title": "Контест ещё не начался",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Контест ещё не начался"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+404 Not Found
+```json
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+404 Not Found
+```json
+{
+  "title": "Контест не найден",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Контест не найден"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+404 Not Found
+```json
+{
+  "title": "Задача не найдена в контесте",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Задача не найдена в контесте"
+    ]
+  },
+  "traceId": "..."
+}
+```
+
+200 OK
+```json
+{
+  "id": 15,
+  "letter": "A",
+  "problem": {
+    "id": 1,
+    "name": "Задача о рюкзаке",
+    "link": "https://timus.ru/abc_problem",
+    "site": "timus",
+    "statement": "Тут написано условие задачи"
+  },
+  "rate": 344,
+  "tags": ["обратный корень", "дейкстра"],
+  "points": 10
+}
+```
+
+## PUT    /api/v1/groups/{groupId}/contests/{contestId} — редактировать контест (имя, даты, описание)
+
+401 Unauthorized
+```json
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 403 Forbidden — текущий пользователь не состоит в группе.
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Нет доступа к этой группе" 
+{
+  "title": "Нет доступа к этой группе",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Нет доступа к этой группе"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-403 Forbidden — нет прав на редактирование (только owner/teacher).
+403 Forbidden — нет прав на редактирование (только manager).
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Только владелец или преподаватель может редактировать контест" 
+{
+  "title": "Только менеджер может редактировать контест",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Только менеджер может редактировать контест"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-404 Not Found — группы нет (в т.ч. если groupId не число).
+404 Not Found — группы нет(в т.ч. если groupId не число).
 ```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-404 Not Found — контеста нет.
+404 Not Found — контеста нет (в т.ч. если contestId не число).
 ```json
-{ 
-    "error": "contest_not_found", 
-    "message": "Контест не найден" 
+{
+  "title": "Контест не найден",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Контест не найден"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 400 Bad Request — невалидные поля.
 ```json
 {
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": {
-        "name": "Имя не может быть пустым (максимум 100 символов)",
-        "description": "Описание слишком длинное (максимум 1000 символов)",
-        "starts_at": "Обязательное поле в формате ISO 8601",
-        "ends_at": "Обязательное поле в формате ISO 8601"
+  "title": "Ошибка валидации",
+  "status": 400,
+  "errors": {
+    "name": [
+      "Имя обязательно",
+      "Максимальная длина 100 символов"
+    ],
+    "description": [
+      "Описание слишком длинное",
+      "Максимальная длина 1000 символов"
+    ],
+    "startsAt": [
+      "Обязательное поле в формате 2025-12-10T14:30:45Z"
+    ],
+    "endsAt": [
+      "Обязательное поле в формате 2025-12-10T14:30:45Z",
+      "Дата окончания должна быть позже даты начала"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
+}
+```
+
+409 conflict
+```json
+{
+    "title": "Контест с таким названием уже существует",
+    "status": 409,
+    "errors": {
+        "$": [
+            "Контест с таким названием уже существует"
+        ]
     }
-}
-```
-
-400 Bad Request — ends_at раньше starts_at (с учётом уже сохранённых значений, если в PATCH пришло только одно из полей).
-```json
-{
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": { "ends_at": "Дата окончания должна быть позже даты начала" }
-}
-```
-
-400 Bad Request — попытка изменить pool (нельзя в упрощённой реализации).
-```json
-{
-    "error": "field_not_editable",
-    "message": "Пулл нельзя изменить после создания контеста",
-    "fields": { "pool": "Поле только для чтения после создания" }
 }
 ```
 
 200 OK
 ```json
 {
-    "contest":
-    {
-        "id": 42,
-        "name": "Пара 1",
-        "description": "Для пары 1",
-        "created_at": "2026-11-15T15:00:00Z",
-        "updated_at": "2026-11-15T15:00:00Z",
-        "starts_at": "2026-11-07T14:30:00Z",
-        "ends_at": "2026-11-09T14:30:00Z",
-        "pool": { "id": 7, "name": "Пулл 1" },
-        "problems_count": 12,
-        "problems": 
-        [
-            {
-                "id": 1,
-                "problem": {
-                    "id": 1,
-                    "name": "Задача о рюкзаке",
-                    "link": "https://timus.ru/abc_problem",
-                    "site": "timus"
-                },
-                "rate": 344,
-                "tags": ["обратный корень", "дейкстра"]
-            }
-        ]
-    }
+    "message": "Контест обновлен"
 }
 ```
 
@@ -1999,41 +2790,71 @@
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+{
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 403 Forbidden — текущий пользователь не состоит в группе.
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Нет доступа к этой группе" 
+{
+  "title": "Нет доступа к этой группе",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Нет доступа к этой группе"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-403 Forbidden — нет прав на удаление (только owner/teacher)
+403 Forbidden — нет прав на удаление (только manager)
 ```json
-{ 
-    "error": "forbidden", 
-    "message": "Только владелец или преподаватель может удалить контест" 
+{
+  "title": "Только менеджер может удалить контест",
+  "status": 403,
+  "errors": {
+    "$": [
+      "Только менеджер может удалить контест"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-404 Not Found — группы нет (в т.ч. если groupId не число).
+404 Not Found — группы нет(в т.ч. если groupId не число).
 ```json
-{ 
-    "error": "group_not_found", 
-    "message": "Группа не найдена" 
+{
+  "title": "Группа не найдена",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Группа не найдена"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-404 Not Found — контеста нет.
+404 Not Found — контеста нет (в т.ч. если contestId не число).
 ```json
-{ 
-    "error": "contest_not_found", 
-    "message": "Контест не найден" 
+{
+  "title": "Контест не найден",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Контест не найден"
+    ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
@@ -2042,306 +2863,81 @@
 { "message": "Контест удален" }
 ```
 
-# Таблица
-
-> мб сделать json
-**GET /api/v1/groups/{groupId}/results** — Полученеи таблицы. Фильтры в Query параметрах.
-Пример ввода: /api/v1/groups/5/results?contests=1,2,3&students=10,11,12&format=icpc|ioi&only_full_scores=true&show_upsolving=true&testing_system=codeforces|timus|acmp
-
-**GET /api/v1/groups/{groupId}/results/export?format={type}** — Экспорт таблицы в нужный формат type (xlsx, csv). Можно с фильтрами также в query параметрах.
 
 
-# Посещаемость
-
-> Нет информации по поводу таблицы посещаемости
-
-**GET   /api/v1/groups/{groupId}/attendance** — таблица посещаемости
-
-**POST  /api/v1/groups/{groupId}/attendance** — отметить посещение (дата, студенты)
-
-**PATCH /api/v1/groups/{groupId}/attendance**/{recordId} — изменить запись
-
-
-# Тэги и фильтры/пресеты
+# Тэги
 
 ## GET    /api/v1/tags — список системных тэгов
 
 401 Unauthorized
 ```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-200 OK
-```json
 {
-    "tags": [
-        { "id": 1, "name": "bfs" },
-        { "id": 2, "name": "dfs" },
-        { "id": 3, "name": "Дейкстра" },
-        { "id": 4, "name": "dp" }
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
     ]
-}
-```
-
-## GET    /api/v1/my-tags — мои кастомные тэги
-
-401 Unauthorized
-```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
+[
+    { "id": 1, "name": "bfs" },
+    { "id": 2, "name": "dfs" },
+    { "id": 3, "name": "Дейкстра" },
+    { "id": 4, "name": "dp" }
+]
+```
+
+## GET    /api/v1/tags/{id} - тэг по id
+
+401 Unauthorized
+```json
 {
-    "tags": [
-        { "id": 10, "name": "myTag" },
-        { "id": 11, "name": "очень сложная задача" }
+  "title": "Требуется авторизация",
+  "status": 401,
+  "errors": {
+    "$": [
+      "Требуется авторизация"
     ]
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
-## POST   /api/v1/my-tags — создать кастомный тэг
-
-401 Unauthorized
-```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-400 Bad Request — невалидное имя тэга.
+404 Not Fount
 ```json
 {
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": {
-        "name": "Имя тэга обязательно и не должно превышать 50 символов"
-    }
-}
-```
-
-409 Conflict — тэг с таким именем уже существует (либо в системных, либо в кастомных текущего пользователя).
-```json
-{ 
-    "error": "tag_already_exists", 
-    "message": "Тэг с таким именем уже существует" 
-}
-```
-
-201 Created
-```json
-{
-    "tag": {
-        "id": 12,
-        "name": "новый тэг"
-    }
-}
-```
-
-## DELETE /api/v1/my-tags/{tagId} — удалить кастомный тэг
-
-401 Unauthorized
-```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-404 Not Found — тэга нет или он принадлежит другому пользователю (или это системный тэг, который нельзя удалить).
-```json
-{ 
-    "error": "tag_not_found", 
-    "message": "Тэг не найден" 
-}
-```
-
-200 OK
-```json
-{ "message": "Тэг удалён" }
-```
-
-## GET    /api/v1/presets — мои пресеты фильтров
-
-401 Unauthorized
-```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-200 OK
-```json
-{
-    "presets": [
-        {
-            "id": 1,
-            "name": "Мои сильные студенты",
-            "filters": {
-                "contests": [1, 2, 3],
-                "students": [10, 11, 12],
-                "format": ["icpc"],
-                "only_full_scores": true,
-                "show_upsolving": false,
-                "testing_system": ["codeforces", "timus"]
-            }
-        },
-        {
-            "id": 2,
-            "name": "IOI + апсолвинг",
-            "filters": {
-                "contests": [],
-                "students": [],
-                "format": ["ioi"],
-                "only_full_scores": true,
-                "show_upsolving": true,
-                "testing_system": ["acmp"]
-            }
-        }
+  "title": "Тэг не найден",
+  "status": 404,
+  "errors": {
+    "$": [
+      "Тэг не найден"
     ]
-}
-```
-
-## POST   /api/v1/presets — сохранить пресет. 
-
-401 Unauthorized
-```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-400 Bad Request — невалидное имя или некорректные фильтры
-```json
-{
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": {
-        "name": "Имя пресета обязательно (максимум 100 символов)",
-        "filters.contests": "Ожидается массив чисел",
-        "filters.format": "Допустимые значения: icpc, ioi",
-        "filters.only_full_scores": "Допустимые значения: true, false"
-    }
-}
-```
-
-409 Conflict — пресет с таким именем уже существует (если имена уникальны).
-```json
-{ 
-    "error": "preset_already_exists", 
-    "message": "Пресет с таким именем уже существует" 
-}
-```
-
-201 Created
-```json
-{
-    "preset": {
-        "id": 3,
-        "name": "myPreset",
-        "filters": {
-            "contests": [1, 2, 3],
-            "students": [10, 11, 12],
-            "format": ["icpc"],
-            "only_full_scores": true,
-            "show_upsolving": true,
-            "testing_system": ["codeforces", "timus", "acmp"]
-        }
-    }
-}
-```
-
-## PUT    /api/v1/presets/{presetId} — перезаписать существующий пресет. 
-
-401 Unauthorized
-```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-404 Not Found — пресета нет или он принадлежит другому пользователю.
-```json
-{ 
-    "error": "preset_not_found", 
-    "message": "Пресет не найден" 
-}
-```
-
-400 Bad Request — некорректные фильтры
-```json
-{
-    "error": "validation_error",
-    "message": "Некорректные данные",
-    "fields": {
-        "name": "Имя пресета обязательно (максимум 100 символов)",
-        "filters.testing_system": "Допустимые значения: codeforces, timus, acmp",
-        "filters.students": "Ожидается массив чисел"
-    }
+  },
+  "traceId": "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 }
 ```
 
 200 OK
 ```json
 {
-    "preset": {
-        "id": 3,
-        "name": "myPreset",
-        "filters": {
-            "contests": [4, 5],
-            "students": [13, 14],
-            "format": ["ioi"],
-            "only_full_scores": false,
-            "show_upsolving": true,
-            "testing_system": ["timus"]
-        }
-    }
+  "id": 1, 
+  "name": "bfs" 
 }
 ```
 
-## DELETE /api/v1/presets/{presetId} — удалить пресет
+# Метрики
 
-401 Unauthorized
-```json
-{ 
-    "error": "unauthorized", 
-    "message": "Требуется авторизация" 
-}
-```
-
-404 Not Found — пресета нет или он чужой.
-```json
-{ 
-    "error": "preset_not_found", 
-    "message": "Пресет не найден" 
-}
-```
+## GET    /api/v1/metrics/main
 
 200 OK
 ```json
-{ "message": "Пресет удалён" }
+{
+    "groupsCount": 12
+}
 ```
-
-# Поддержка
-
-> Нет информации по блоку
-
-**GET    /api/v1/support/faq**                 — FAQ (с учётом типа аккаунта)
-
-**GET    /api/v1/support/dialogs**             — мои диалоги с поддержкой
-
-**POST   /api/v1/support/dialogs**             — создать диалог (тема: confirmed_teacher, suggestion, classic, complaint)
-
-**GET    /api/v1/support/dialogs/{dialogId}**  — сообщения диалога
-
-**POST   /api/v1/support/dialogs/{dialogId}/messages** — отправить сообщение
