@@ -1,0 +1,17 @@
+node_modules
+dist
+dist-ssr
+
+.git
+.gitignore
+
+.idea
+.vscode
+
+.env
+.env.*
+
+coverage
+
+*.log
+README.md

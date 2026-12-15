@@ -1,0 +1,8 @@
+.panel{min-width:0;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px;display:grid;gap:15px;align-content:start;color:var(--text);font-size:13px}
+.heading{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--border);padding-bottom:12px;gap:8px}
+.heading button{border:0;background:transparent;color:var(--accent-text);font:inherit;font-size:12px;cursor:pointer}
+.panel h3{margin:0 0 8px;font-size:12px;color:var(--text-secondary)}
+.field{display:grid;gap:7px;min-width:0;font-size:12px;color:var(--text-secondary)}
+.field input,.field select{min-width:0;width:100%;border:1px solid var(--border);background:var(--surface);color:var(--text);border-radius:7px;padding:8px;font:inherit;min-height:36px}
+.range{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.note,.error{font-size:11px;line-height:1.55;margin:8px 0 0;color:var(--muted)}.error{color:var(--danger-text)}

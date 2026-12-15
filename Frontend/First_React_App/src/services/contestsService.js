@@ -1,0 +1,7 @@
+import {contestsApi} from '../api/contestsApi.js';
+import {poolsService} from './poolsService.js';
+import {externalNumber} from './problemView.js';
+import {validateMetadata,validateContest} from './contestsLogic.js';
+export function normalizeContestTask(x){return {id:String(x.id),letter:x.letter,title:x.problem.name,platform:x.problem.site,number:externalNumber(x.problem.site,x.problem.link),sourceUrl:x.problem.link,statement:x.problem.statement,points:x.points,difficulty:x.rate,tags:x.tags??[]};}
+function normalize(x,g){const tasks=(x.problems??[]).map(normalizeContestTask);return {...x,id:String(x.id),groupId:String(g),taskCount:x.problemsCount??tasks.length,tasks,taskIds:tasks.map(t=>t.id)};}
+export const contestsService={async list(user,g){return (await contestsApi.list(g)).map(x=>normalize(x,g));},async detail(user,g,c){return normalize(await contestsApi.detail(g,c),g);},async task(user,g,c,t){return normalizeContestTask(await contestsApi.task(g,c,t));},pools:user=>poolsService.list(user),async create(user,g,v,pool){const valid=validateContest(v,pool.taskIds);const {name,description,startsAt,endsAt}=valid;await contestsApi.create(g,{name,description,startsAt,endsAt,pool:{id:Number(pool.id),problems:valid.taskIds.map(id=>({myProblemId:Number(id),points:valid.points[id]}))}});return null;},async update(user,g,c,v){await contestsApi.update(g,c,validateMetadata(v));return {id:String(c)};},remove:(user,g,c)=>contestsApi.remove(g,c)};
