@@ -1,0 +1,20 @@
+ .search { display: flex; align-items: center; gap: 9px; padding: 0 12px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; flex: 1; min-width: 0; min-height: 40px; color: var(--muted); }
+.search > span { font-size: 21px; line-height: 1; }
+.search:focus-within { border-color: var(--accent-text); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 10%, transparent); }
+.search input { width: 100%; min-width: 0; height: 38px; border: 0; background: transparent; outline: 0; color: var(--text); font: inherit; font-size: 12.5px; }
+.search input::placeholder { color: var(--muted); }
+.choiceBox { display: grid; gap: 8px; min-width: 0; }
+.legend { display: flex; align-items: center; gap: 5px; flex-wrap: wrap; font-size: 11px; color: var(--muted); }
+.green { color: var(--success-text); font-weight: 750; } .red { color: var(--danger-text); font-weight: 750; }
+.list { max-height: 265px; overflow: auto; border: 1px solid var(--border); border-radius: 7px; }
+.row { display: flex; align-items: center; justify-content: space-between; gap: 7px; padding: 5px 8px; min-height: 36px; border-bottom: 1px solid var(--border); }
+.row:last-child { border-bottom: 0; }
+.name { min-width: 0; overflow-wrap: anywhere; color: var(--text-secondary); font-size: 11.5px; }
+.actions { display: flex; gap: 4px; flex-shrink: 0; }
+.choice { width: 27px; height: 27px; padding: 0; display: grid; place-items: center; border: 1px solid var(--border); background: var(--surface); border-radius: 5px; color: var(--muted); font-weight: 750; font-size: 16px; cursor: pointer; }
+.choice:hover:not(:disabled) { background: var(--surface-subtle); }
+.choice:focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+.choice.included { color: var(--success-text); background: var(--success-soft); border-color: var(--success-border); }
+.choice.excluded { color: var(--danger-text); background: var(--danger-soft); border-color: var(--danger-border); }
+.choice:disabled:not(.included) { opacity: .45; cursor: default; }
+.empty { margin: 0; padding: 10px; font-size: 12px; color: var(--muted); }
